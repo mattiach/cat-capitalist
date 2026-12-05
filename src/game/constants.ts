@@ -17,6 +17,8 @@ export const ROWS_PER_COLUMN = 6;
 export const PAGER_X = CX + 524;
 export const PAGER_Y = CY + 558;
 export const PAGER_GAP = 84;
+/** The "buy everything shown" button: right end of the pager row, or of the title row on unpaginated pages. */
+export const BUY_ALL_X = CX + 1048 - 75;
 
 export const FONT = 'Fredoka, "Trebuchet MS", "Segoe UI", sans-serif';
 export const C = {

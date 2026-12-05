@@ -1,5 +1,11 @@
 import { BUSINESSES } from './data/businesses.ts';
-import { managerCost } from './economy.ts';
+import type { IconName } from './data/iconNames.ts';
+import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
+import { SUPER_MANAGERS, SUPER_MULT } from './data/superManagers.ts';
+import { managerCost, permanentUpgradeLock, superManagersOpen } from './economy.ts';
+import { fmtCompact } from './format.ts';
+import { readyInvestments } from './investors.ts';
+import { angelMult, angelsToClaim, canAscend, canVisitHeaven } from './prestige.ts';
 import type { State } from './state.ts';
 
 export const FREE_MANAGER_LEVEL = 25;
@@ -39,3 +45,51 @@ export function managerTipMessage(s: State, i: number, price: string) {
 
 export const accessoryTipDue = (s: State) =>
   !s.accessoryTipShown && s.ascensions === 0 && s.accessories.some(Boolean);
+
+/** First Super Manager the player can hire right now, or -1. */
+export const affordableSuper = (s: State) => superManagersOpen(s)
+  ? SUPER_MANAGERS.findIndex((m, i) => !s.superManagers[i] && s.biz[i].owned > 0 && s.money >= m.cost) : -1;
+
+/** First Forever upgrade the Golden Fish cover right now, or -1. */
+export const affordableForever = (s: State) => canVisitHeaven(s)
+  ? PERMANENT_UPGRADES.findIndex((u, k) => !s.permanentUpgrades[k] && s.fish >= u.cost && !permanentUpgradeLock(s, k)) : -1;
+
+/** Ascending is worth a nudge once it would at least double profits. */
+const ASCEND_TIP_GAIN = 2;
+/** Seconds between any two hints, the first one included: they stay occasional. */
+export const HINT_GAP = 300;
+/** Seconds before the same hint can come back. */
+export const HINT_REPEAT = 1200;
+
+/** A gentle nudge; `tab` is where it points, so it stays quiet while that tab is open. */
+export type Hint = { id: 'ascend' | 'invest' | 'super' | 'fish'; tab: 'heaven' | 'investors' | 'superManagers' | 'upgrades'; icon: IconName; message: string };
+
+/** Every hint that applies right now, most important first. */
+export function dueHints(s: State, now: number): Hint[] {
+  const hints: Hint[] = [];
+  const claim = angelsToClaim(s);
+  const gain = angelMult(claim);
+  if (canAscend(s) && gain >= ASCEND_TIP_GAIN) {
+    const times = gain < 1000 ? gain.toFixed(gain < 10 ? 1 : 0) : fmtCompact(gain);
+    hints.push({ id: 'ascend', tab: 'heaven', icon: 'halo', message: `Feeling stuck? Ascend in Cat Heaven for +${fmtCompact(claim)} Angel Cats: profits x${times}!` });
+  }
+  const ready = readyInvestments(s, now);
+  if (ready.length) {
+    hints.push({ id: 'invest', tab: 'investors', icon: 'briefcase', message: ready.length === 1
+      ? `${ready[0].name} has your returns ready. Collect them in Investors!`
+      : `${ready.length} investments are ready to collect in Investors.` });
+  }
+  const sup = affordableSuper(s);
+  if (sup >= 0) {
+    hints.push({ id: 'super', tab: 'superManagers', icon: 'royalCrown', message: `${SUPER_MANAGERS[sup].name} can make your ${BUSINESSES[sup].name} earn x${SUPER_MULT}. Hire them in Super Managers!` });
+  }
+  const forever = affordableForever(s);
+  if (forever >= 0) {
+    hints.push({ id: 'fish', tab: 'upgrades', icon: 'fish', message: `You have enough Golden Fish for ${PERMANENT_UPGRADES[forever].name}. Find it in the Fur Emporium, Forever tab.` });
+  }
+  return hints;
+}
+
+/** The first hint not about the open tab and not shown in the last HINT_REPEAT seconds. `shown` maps ids to the clock they last showed at. */
+export const pickHint = (hints: Hint[], openTab: string, clock: number, shown: Partial<Record<Hint['id'], number>>) =>
+  hints.find((hint) => hint.tab !== openTab && clock - (shown[hint.id] ?? -Infinity) >= HINT_REPEAT);

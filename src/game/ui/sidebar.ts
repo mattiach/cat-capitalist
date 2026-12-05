@@ -5,12 +5,11 @@ import { UPGRADES } from '../../logic/data/upgrades.ts';
 import { canAffordAccessory, catListing, catName, catRarity, findableCatCombos } from '../../logic/collection.ts';
 import { angelsToClaim } from '../../logic/prestige.ts';
 import { canVisitCatShop, catShopPrice } from '../../logic/catShop.ts';
-import { managerCost, permanentUpgradeLock, superManagersOpen } from '../../logic/economy.ts';
+import { managerCost, superManagersOpen } from '../../logic/economy.ts';
 import { DIAMOND_CATS } from '../../logic/data/diamonds.ts';
 import { FISH_CATS } from '../../logic/data/cats.ts';
-import { PERMANENT_UPGRADES } from '../../logic/data/permanentUpgrades.ts';
-import { SUPER_MANAGERS } from '../../logic/data/superManagers.ts';
 import { anyInvestmentReady, investorsOpen } from '../../logic/investors.ts';
+import { affordableForever, affordableSuper } from '../../logic/tips.ts';
 import { hex } from '../art/color.ts';
 import { idleCat } from '../art/idleCat.ts';
 import { C, MUTED, VIEW_H } from '../constants.ts';
@@ -88,10 +87,9 @@ export function createSidebar(game: GameScene): Sidebar {
     const badges: Record<Tab, boolean> = {
       businesses: false,
       managers: s.biz.some((b, i) => !b.manager && b.owned > 0 && s.money >= managerCost(s, i)),
-      superManagers: superManagersOpen(s) && SUPER_MANAGERS.some((m, i) => !s.superManagers[i] && s.biz[i].owned > 0 && s.money >= m.cost),
+      superManagers: affordableSuper(s) >= 0,
       investors: anyInvestmentReady(s, Date.now()),
-      upgrades: UPGRADES.some((u, k) => !s.upgrades[k] && s.money >= u.cost) ||
-        (game.canVisitHeaven() && PERMANENT_UPGRADES.some((u, k) => !s.permanentUpgrades[k] && s.fish >= u.cost && !permanentUpgradeLock(s, k))),
+      upgrades: UPGRADES.some((u, k) => !s.upgrades[k] && s.money >= u.cost) || affordableForever(s) >= 0,
       cattery: [...DIAMOND_CATS, ...FISH_CATS].some((c) => s[catListing(c.breed, c.coat)!.currency] >= c.price && !s.cats.some((owned) => owned.breed === c.breed && owned.coat === c.coat)),
       catShop: canVisitCatShop(s) && s.money >= catShopPrice(s) && findableCatCombos(s).length > 0,
       boutique: ACCESSORIES.some((_, k) => !s.accessories[k] && canAffordAccessory(s, k)),

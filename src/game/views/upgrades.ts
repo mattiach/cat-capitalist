@@ -6,7 +6,7 @@ import { buyUpgrade } from '../../logic/economy.ts';
 import { fmt } from '../../logic/format.ts';
 import { hex } from '../art/color.ts';
 import { drawBusinessIcon } from '../art/businessIcon.ts';
-import { C, CX, CY, PAGER_GAP, PAGER_X, PAGER_Y, RED, ROW_GAP, ROW_TOP, ROW_W, ROWS_PER_COLUMN } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, PAGER_GAP, PAGER_X, PAGER_Y, RED, ROW_GAP, ROW_TOP, ROW_W, ROWS_PER_COLUMN } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import type { Button } from '../ui/Ui.ts';
 import { permanentUpgradesList } from './permanentUpgrades.ts';
@@ -81,6 +81,14 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
     drawPage();
   }) : undefined;
   drawPage();
+  // Only the page on screen, cheapest first, so the player sees everything they pay for.
+  ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
+    const bought = rows.filter((row) => buyUpgrade(game.s, row.k));
+    if (!bought.length) return ui.floatText(BUY_ALL_X, PAGER_Y - 24, 'Nothing affordable!', RED);
+    bought.forEach((row) => game.clearNew(row.k));
+    game.save();
+    ui.toast(bought.length === 1 ? `${UPGRADES[bought[0].k].name} purchased!` : `${bought.length} upgrades purchased!`, 'upgrade');
+  }, 13, 'shoppingBag');
 
   return () => {
     countLabel.setText(`Money · lost when you ascend · ${game.s.upgrades.filter(Boolean).length}/${UPGRADES.length} bought`);
