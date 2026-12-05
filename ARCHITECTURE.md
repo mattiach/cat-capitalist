@@ -38,7 +38,7 @@ src/
 │  ├─ strays.ts              Stray cat rewards
 │  ├─ prestige.ts            Angel Cats and ascending
 │  ├─ unlocks.ts             Discovery state behind the NEW tags and sidebar stars
-│  ├─ tips.ts                Early-game hints and the free first manager
+│  ├─ tips.ts                Early-game hints, the free first manager and occasional hints
 │  ├─ victory.ts             What owning everything means
 │  ├─ format.ts              Money / time / percent formatting
 │  ├─ check.ts               Assertion-based self-check of the rules
@@ -377,6 +377,8 @@ All progress is one serializable `State` object:
 | `superManagers[]`, `giftedAngels` | Hired super managers, indexed like `BUSINESSES`; Angel Cats received as gifts | ❌ |
 | `unlocks` | Discovery status by `<tab>:<id>`: `new` or `seen` | ❌ |
 | `savedAt` | Timestamp used for offline earnings | — |
+| `playSeconds` | Seconds the game was open and visible (Profile: active play time) | ❌ |
+| `startedAt` | When this game started, in ms (Profile: total play time, offline included) | ❌ |
 
 **Saving.** `game/save.ts` stores the state as JSON in `localStorage` under `cat-capitalist-save`. The scene saves every 5 seconds, when the tab is hidden, before the page unloads, after buying a cat and after ascending. Storage errors are swallowed so the game keeps running.
 
@@ -427,7 +429,7 @@ cost of n units   = baseCost × coef^owned × (coef^n − 1) / (coef − 1)
 
 - **10 businesses**, from Yarn Ball Stand ($4) to Cat Space Program ($60 B). Cycle times follow the classic idle tycoon curve; costs and revenue are tuned for the pacing below.
 - **Milestones** at 25, 50, 100, 200 … 1000 owned double a business's speed. Reaching a milestone for the first time *ever* pays 5 Golden Fish.
-- **Managers** ($800 to $300 B) automate one business each and keep it producing offline. The first one is free if the Yarn Ball Stand reaches level 25 without it, and `logic/tips.ts` holds the early-game hints.
+- **Managers** ($800 to $300 B) automate one business each and keep it producing offline. The first one is free if the Yarn Ball Stand reaches level 25 without it, and `logic/tips.ts` holds the early-game hints. Later hints (ascend once it doubles profits, investments ready, an affordable Super Manager or Forever upgrade) come as small `hint` toasts, at most one every 5 minutes, the same one at most every 20, never about the open tab.
 - **Upgrades**: five tiers per business (Organic, Gourmet, Royal at `baseCost × 10^3.8 / 10^6.5 / 10^9.5`, with the Yarn Ball Stand priced as if its base were $60, then Imperial and Cosmic at `× 10¹⁵ / 10²¹`) plus seven global ones ($300 B up to 1e37). Each triples profits. They reset on ascend.
 
 ### Super managers
@@ -436,7 +438,7 @@ The tab opens the first time a Tuna Cannery is bought, which also pays 1 Diamond
 
 ### Investors
 
-The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/data/investors.ts` lists each offer: capital, profit rate, 5 to 60 minutes of waiting, optional cooldown. An offer with `trade` is an exchange: the capital is spent and collecting pays Golden Fish or Diamonds instead, the slow steady source for the fish and Diamond cats. The capital is paid up front, the return is collected by hand, and only the profit counts toward lifetime earnings. `State.investments` stores absolute timestamps, so waits and cooldowns run while the game is closed and a finished investment never expires. Ascending clears investments, so capital can't be carried into the next run. `balance.ts` fails if investors pass 10% of lifetime earnings.
+The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/data/investors.ts` lists each offer: capital, profit rate, 5 to 60 minutes of waiting, optional cooldown. An offer with `trade` is an exchange: the capital is spent and collecting pays Golden Fish or Diamonds instead, the slow steady source for the fish and Diamond cats. The capital is paid up front, the return is collected by hand, and only the profit counts toward lifetime earnings. Angel Cats multiply money profits by the same `angelMult` as business profits; trades pay the same at any point. *Invest all* starts every offer the money covers, priciest first. `State.investments` stores absolute timestamps, so waits and cooldowns run while the game is closed and a finished investment never expires. Ascending clears investments, so capital can't be carried into the next run. `balance.ts` fails if investors pass 10% of lifetime earnings.
 
 ### Pacing
 
@@ -501,7 +503,7 @@ Tuned in `logic/data/diamonds.ts`. Money turns into Golden Fish or Diamonds only
 - **Stray cats:** a 1% chance per catch.
 - **Legendary discoveries:** +1 the first time each Legendary cat without a Diamond price joins the collection. Owning a cat already means no reward, so reloading or re-adding can't pay twice.
 - **Super managers:** buying the first Tuna Cannery pays 1 once, and Admiral Bluefin and Galactic Overlord Fluff pay 1 each when hired.
-- **Investors:** Sable Venture trades for 1 Diamond and Vector Sterling for 2, the main source once they open.
+- **Investors:** Sable Venture trades for 1 Diamond with no cooldown and Vector Sterling for 3, the main source once they open.
 - **Boutique:** three items pay 1 Diamond once.
 - **Diamond cats:** `DIAMOND_CATS` lists breed + coat combinations sold for Diamonds right in the Cat Lounge grid. Like the Golden Fish cats, they never come from strays, gifts or the Cat Shop, and they never pay Diamonds back.
 

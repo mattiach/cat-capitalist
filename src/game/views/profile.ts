@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { AWARDS } from '../../logic/awards.ts';
 import { bestCatBonusPct, TOTAL_CAT_COMBINATIONS, undiscoveredCatCombos } from '../../logic/collection.ts';
 import { incomeRate, profitMult } from '../../logic/economy.ts';
-import { fmt, fmtCompact } from '../../logic/format.ts';
+import { fmt, fmtCompact, fmtDuration } from '../../logic/format.ts';
 import { parseSaveData, restartedState, type State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
 import { C, CX, CY, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
@@ -18,6 +18,8 @@ const STATS: [label: string, value: (s: State) => string][] = [
   ['Awards', (s) => `${s.awards.filter(Boolean).length} / ${AWARDS.length}`],
   ['Ascensions', (s) => fmtCompact(s.ascensions)],
   ['Strays caught', (s) => fmtCompact(s.strays)],
+  ['Active play time', (s) => fmtDuration(s.playSeconds)],
+  ['Total play time', (s) => fmtDuration(Math.max(0, Date.now() - s.startedAt) / 1000)],
 ];
 
 export function profileView(game: GameScene) {
@@ -29,11 +31,11 @@ export function profileView(game: GameScene) {
   ui.box(CX, top, 1048, 268);
   ui.txt(CX + 24, top + 14, 'Statistics', 22, '#ffffff', true);
   const values = STATS.map(([label], k) => {
-    const x = CX + 20 + (k % 4) * 255;
-    const y = top + 56 + Math.floor(k / 4) * 102;
-    ui.box(x, y, 243, 92, C.dark, 12);
-    ui.txt(x + 121, y + 26, label, 14, MUTED).setOrigin(0.5);
-    return ui.txt(x + 121, y + 58, '', 23, GOLD, true).setOrigin(0.5);
+    const x = CX + 20 + (k % 5) * 203;
+    const y = top + 56 + Math.floor(k / 5) * 102;
+    ui.box(x, y, 191, 92, C.dark, 12);
+    ui.txt(x + 95, y + 26, label, 14, MUTED).setOrigin(0.5);
+    return ui.txt(x + 95, y + 58, '', 23, GOLD, true).setOrigin(0.5);
   });
 
   // save file

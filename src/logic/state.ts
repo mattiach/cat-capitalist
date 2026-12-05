@@ -53,6 +53,10 @@ export type State = {
   strays: number;
   ascensions: number;
   savedAt: number;
+  /** Seconds the game was open and visible; offline time is not counted. */
+  playSeconds: number;
+  /** When this game started, in ms: total play time counts from here, offline included. */
+  startedAt: number;
   buyMode: number;
   homeTourComplete: boolean;
   heavenTourComplete: boolean;
@@ -104,6 +108,8 @@ export const newState = (): State => ({
   strays: 0,
   ascensions: 0,
   savedAt: Date.now(),
+  playSeconds: 0,
+  startedAt: Date.now(),
   buyMode: 3,
   homeTourComplete: false,
   heavenTourComplete: false,
@@ -196,6 +202,10 @@ export function parseSaveData(raw: string): State | undefined {
     const defaults = newState();
     for (const key of ['musicVolume', 'sfxVolume'] as const) {
       s[key] = isFiniteNumber(s[key]) ? Math.min(1, Math.max(0, s[key])) : defaults[key];
+    }
+    // Same for play time: older saves start counting now.
+    for (const key of ['playSeconds', 'startedAt'] as const) {
+      if (!isFiniteNumber(s[key]) || s[key] < 0) s[key] = defaults[key];
     }
     if (!isRecord(s.investments) || !Object.values(s.investments).every((item) => isRecord(item) && [item.readyAt, item.cooldownUntil].every((time) => time === undefined || isFiniteNumber(time)))) return undefined;
     if ('unlocks' in parsed && !(isRecord(parsed.unlocks) && Object.values(parsed.unlocks).every((status) => status === 'new' || status === 'seen'))) return undefined;
