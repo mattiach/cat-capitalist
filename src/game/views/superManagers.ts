@@ -4,13 +4,24 @@ import { hireSuper } from '../../logic/economy.ts';
 import { fmt, superRewardText } from '../../logic/format.ts';
 import { drawBusinessIcon } from '../art/businessIcon.ts';
 import { drawCat } from '../art/drawCat.ts';
-import { C, CX, CY, GOLD, MUTED, RED } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, GOLD, MUTED, RED } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { showSuperManagerIntro, SUPER_LOOKS } from '../ui/managerIntro.ts';
 
 export function superManagersView(game: GameScene) {
   const { ui } = game;
-  ui.title('Super Managers', `Each one makes a business earn x${SUPER_MULT}, forever. Ascending won't undo it.`);
+  ui.title('Super Managers', `Each one makes a business earn x${SUPER_MULT}, forever. Ascending won't undo it.`).setX(BUY_ALL_X - 95);
+  // Cheapest first (prices rise down the list); one toast sums up the bonuses instead of an intro panel each.
+  ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Hire all', C.green, () => {
+    const diamondsBefore = game.s.diamonds;
+    const hired = SUPER_MANAGERS.map((_, i) => i).filter((i) => hireSuper(game.s, i));
+    if (!hired.length) return ui.floatText(BUY_ALL_X, CY + 40, 'Nothing affordable!', RED);
+    hired.forEach((i) => game.clearNew(i));
+    game.save();
+    const bonuses = hired.map((i) => superRewardText(SUPER_MANAGERS[i].reward)).join(', ');
+    ui.toast(`${hired.length === 1 ? `${SUPER_MANAGERS[hired[0]].name} hired` : `${hired.length} Super Managers hired`}! Bonus: ${bonuses}`, 'rare', 'royalCrown');
+    if (game.s.diamonds > diamondsBefore) ui.toast(`+${game.s.diamonds - diamondsBefore} Diamond from your Super Managers!`, 'diamond');
+  }, 15, 'royalCrown');
   const buttons = SUPER_MANAGERS.map((hire, i) => {
     const x = CX + (i < 5 ? 0 : 532);
     const y = CY + 50 + (i % 5) * 110;

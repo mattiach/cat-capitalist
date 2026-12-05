@@ -3,7 +3,7 @@ import { ACCESSORIES, isPremiumAccessory, SLOT_LABELS, type Slot } from '../../l
 import { fmt, pct } from '../../logic/format.ts';
 import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
-import { C, CX, CY, PAGER_GAP, PAGER_X, PAGER_Y, RED, ROW_TOP } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, PAGER_GAP, PAGER_X, PAGER_Y, RED, ROW_TOP } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { revealCat } from '../ui/catReveal.ts';
 import type { Button } from '../ui/Ui.ts';
@@ -102,6 +102,24 @@ export function boutiqueView(game: GameScene) {
     drawPage();
     refresh();
   });
+  // Only the page on screen, and never with Diamonds: those stay a deliberate choice.
+  ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
+    const diamondsBefore = game.s.diamonds;
+    const bought = buttons.map(({ index }) => index).filter((k) => !ACCESSORIES[k].diamondCost).flatMap((k) => {
+      const purchase = buyAccessory(game.s, k);
+      return purchase ? [{ k, gift: purchase.gift }] : [];
+    });
+    if (!bought.length) return ui.floatText(BUY_ALL_X, PAGER_Y - 24, 'Nothing affordable!', RED);
+    bought.forEach(({ k }) => game.clearNew(k));
+    ui.burst(BUY_ALL_X, PAGER_Y, C.pink);
+    ui.toast(bought.length === 1 ? `${ACCESSORIES[bought[0].k].name} unlocked!` : `${bought.length} accessories unlocked!`, 'upgrade', ACCESSORIES[bought[0].k].icon);
+    if (game.s.diamonds > diamondsBefore) ui.toast(`+${game.s.diamonds - diamondsBefore} Diamond!`, 'diamond');
+    game.sidebar.drawFavorite();
+    game.save();
+    // One reveal is enough: any other gifted cat is waiting in the Cat Lounge.
+    const gift = bought.findLast((item) => item.gift)?.gift;
+    if (gift) revealCat(game, gift.cat, gift.reward);
+  }, 13, 'shoppingBag');
 
   let filterX = CX + 148;
   const filterButtons = FILTERS.map(({ id, label, w }) => {

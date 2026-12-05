@@ -1,18 +1,19 @@
 import { INVESTORS, type Investor } from '../../logic/data/investors.ts';
 import { fmt, fmtTime } from '../../logic/format.ts';
-import { collectInvestment, investorProfit, investorReturn, investorStatus, investorTimeLeft, startInvestment } from '../../logic/investors.ts';
+import { collectInvestment, investAll, investorProfit, investorReturn, investorStatus, investorTimeLeft, startInvestment } from '../../logic/investors.ts';
+import type { State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
-import { C, CX, CY, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 
 const H = 470;
 /** What collecting pays, as an icon, a label and its color. */
-function payout(investor: Investor) {
+function payout(s: State, investor: Investor) {
   const { trade } = investor;
   if (trade?.currency === 'fish') return { icon: 'fish', text: `${trade.amount} Golden Fish`, color: '#ffb347' } as const;
   if (trade) return { icon: 'diamond', text: `${trade.amount} ${trade.amount === 1 ? 'Diamond' : 'Diamonds'}`, color: hex(C.diamond) } as const;
-  return { icon: 'coins', text: `${fmt(investorReturn(investor))} (+${fmt(investorProfit(investor))})`, color: GOLD } as const;
+  return { icon: 'coins', text: `${fmt(investorReturn(s, investor))} (+${fmt(investorProfit(s, investor))})`, color: GOLD } as const;
 }
 
 const STATUS_LABEL = { available: 'Available', investing: 'Investing', ready: 'Ready to collect', cooldown: 'Cooldown' };
@@ -25,11 +26,11 @@ function confirmInvestment(game: GameScene, investor: Investor) {
   ui.openPanel(investor.name, investor.description, H, () => {
     ui.rect(cx, top + 165, 130, 130, C.dark, 65);
     ui.own(drawCat(game, cx, top + 168, 50, investor.look));
-    const get = payout(investor);
+    const get = payout(game.s, investor);
     const rows = [
       ['You pay', fmt(investor.cost)],
-      ['You get', investor.trade ? get.text : fmt(investorReturn(investor))],
-      [investor.trade ? 'Money back' : 'Net profit', investor.trade ? 'None, it is a trade' : `+${fmt(investorProfit(investor))}`],
+      ['You get', investor.trade ? get.text : fmt(investorReturn(game.s, investor))],
+      [investor.trade ? 'Money back' : 'Net profit', investor.trade ? 'None, it is a trade' : `+${fmt(investorProfit(game.s, investor))}`],
       ['Ready in', `${investor.minutes} min`],
       ['Cooldown after collecting', investor.cooldownMinutes ? `${investor.cooldownMinutes} min` : 'None'],
     ];
@@ -48,14 +49,20 @@ function confirmInvestment(game: GameScene, investor: Investor) {
 
 export function investorsView(game: GameScene) {
   const { ui } = game;
-  ui.title('Investors', 'Pay money, wait, collect money, Golden Fish or Diamonds. Ascending cancels anything not collected.');
+  ui.title('Investors', 'Angel Cats boost every profit. Ascending cancels anything not collected.').setX(BUY_ALL_X - 95);
+  ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Invest all', C.green, () => {
+    const started = investAll(game.s, Date.now());
+    if (!started.length) return ui.floatText(BUY_ALL_X, CY + 40, 'Nothing affordable!', RED);
+    game.save();
+    ui.toast(started.length === 1 ? `Invested with ${started[0].name}` : `Invested with ${started.length} investors`, 'currency', 'briefcase', 'purchase');
+  }, 15, 'briefcase');
   const cards = INVESTORS.map((investor, i) => {
     const x = CX + (i % 2) * 532;
     const y = CY + 50 + Math.floor(i / 2) * 136;
     const card = ui.box(x, y, 516, 126);
     ui.own(drawCat(game, x + 50, y + 66, 30, investor.look));
     const fit = (text: Phaser.GameObjects.Text) => text.setScale(Math.min(1, 240 / text.width));
-    const get = payout(investor);
+    const get = payout(game.s, investor);
     ui.txt(x + 96, y + 10, investor.name, 17, '#ffffff', true);
     fit(ui.txt(x + 96, y + 33, investor.description, 12, MUTED));
     ui.txt(x + 96, y + 62, 'Pay', 13, MUTED).setOrigin(0, 0.5);

@@ -15,11 +15,11 @@ import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
 import { INVESTORS } from './data/investors.ts';
 import { SUPER_MANAGERS, SUPER_MULT, SUPER_ZOOMIES_TIME } from './data/superManagers.ts';
 import { UPGRADES } from './data/upgrades.ts';
-import { collectInvestment, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
+import { collectInvestment, investAll, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
 import { buy, buyPermanentUpgrade, cost, cycleTime, hire, hireSuper, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT } from './economy.ts';
-import { fmt, fmtCompact, fmtTime } from './format.ts';
-import { accessoryTipDue, autoHireFirstManager, FREE_MANAGER_LEVEL, managerTipDue, managerTipTarget } from './tips.ts';
-import { angelsToClaim, ascend, ascendFish, canAscend, lifetimeForAngels, MAX_ANGELS, minAscendClaim } from './prestige.ts';
+import { fmt, fmtCompact, fmtDuration, fmtTime } from './format.ts';
+import { accessoryTipDue, affordableForever, affordableSuper, autoHireFirstManager, dueHints, FREE_MANAGER_LEVEL, HINT_REPEAT, managerTipDue, managerTipTarget, pickHint } from './tips.ts';
+import { angelMult, angelsToClaim, ascend, ascendFish, canAscend, lifetimeForAngels, MAX_ANGELS, minAscendClaim } from './prestige.ts';
 import { isVictory } from './victory.ts';
 import { gainDiamonds, load, newState, parseSaveData, restartedState } from './state.ts';
 import { catchStray } from './strays.ts';
@@ -459,7 +459,7 @@ const longAfter = fastDone + 7 * 24 * 3600000;
 ok(investorStatus(reopened, fast.id, longAfter) === 'ready' && investorStatus(reopened, slow.id, longAfter) === 'ready', 'finished offline, collectable on reopening, never expires');
 const moneyBefore = reopened.money;
 const earnedBefore = reopened.lifetime;
-ok(collectInvestment(reopened, fast, longAfter) && near(reopened.money - moneyBefore, investorReturn(fast)) && near(reopened.lifetime - earnedBefore, investorProfit(fast)), 'collecting pays capital plus profit, only the profit is earnings');
+ok(collectInvestment(reopened, fast, longAfter) && near(reopened.money - moneyBefore, investorReturn(reopened, fast)) && near(reopened.lifetime - earnedBefore, investorProfit(reopened, fast)), 'collecting pays capital plus profit, only the profit is earnings');
 ok(!collectInvestment(reopened, fast, longAfter), 'collects once');
 const cooled = { ...INVESTORS.find((item) => item.cooldownMinutes)! };
 const cd = newState();
@@ -473,7 +473,7 @@ ok(investorStatus(cd, cooled.id, cdEnd - 1) === 'cooldown' && !startInvestment(c
 const cdReload = load(JSON.stringify(cd));
 ok(investorStatus(cdReload, cooled.id, cdEnd) === 'available' && startInvestment(cdReload, cooled, cdEnd), 'cooldown runs out offline, then it can restart');
 ok(INVESTORS.every((item) => item.minutes >= 5 && item.minutes <= 60) && new Set(INVESTORS.map((item) => item.id)).size === INVESTORS.length, 'investor durations in range, ids unique');
-ok(INVESTORS.some((item) => !item.cooldownMinutes) && INVESTORS.every((item) => item.trade ? item.trade.amount > 0 : investorProfit(item) > 0), 'cooldowns optional, every offer profits');
+ok(INVESTORS.some((item) => !item.cooldownMinutes) && INVESTORS.every((item) => item.trade ? item.trade.amount > 0 : investorProfit(newState(), item) > 0), 'cooldowns optional, every offer profits');
 for (const currency of ['fish', 'diamonds'] as const) {
   const trader = INVESTORS.find((item) => item.trade?.currency === currency)!;
   const tr = newState();
@@ -496,6 +496,62 @@ ok(Object.keys(ascend(invAsc).investments).length === 0 && investorsOpen(ascend(
 ok(UPGRADES[0].cost < 600e3 && UPGRADES.every((u) => u.cost <= 1e44), 'upgrades cost less than before');
 ok(SUPER_MANAGERS[0].cost === 1e9 && SUPER_MANAGERS[9].cost === 60e18 && SUPER_MANAGERS.every((m, i) => !i || m.cost > SUPER_MANAGERS[i - 1].cost), 'super managers are pricier and rise steadily');
 console.log('investor and rebalance checks ok');
+
+// Angel Cats boost investor profits, never trades; Invest all starts what the money covers, priciest first
+{
+  const angelic = { ...newState(), angels: 100 };
+  const trade = INVESTORS.find((item) => item.trade)!;
+  ok(near(investorProfit(angelic, fast) / investorProfit(newState(), fast), angelMult(100)) && near(investorReturn(angelic, fast), fast.cost + investorProfit(angelic, fast)), 'Angel Cats multiply investor profits');
+  ok(investorProfit(angelic, trade) === 0 && investorReturn(angelic, trade) === 0, 'trades pay the same with Angel Cats');
+  const all = newState();
+  all.superManagers = [true];
+  all.money = fast.cost + slow.cost;
+  const started = investAll(all, 0);
+  ok(started.map((item) => item.id).join() === [slow.id, fast.id].join() && all.money === 0, 'Invest all starts the priciest it can afford first');
+  ok(investAll(all, 0).length === 0, 'Invest all never starts an offer twice');
+  const pricey = newState();
+  pricey.superManagers = [true];
+  pricey.money = slow.cost - 1;
+  ok(investAll(pricey, 0).map((item) => item.id).join() === fast.id, 'Invest all skips what it cannot afford');
+}
+
+// hints: ascend only when it pays, quiet on their own tab, never repeated too soon
+{
+  const h = newState();
+  ok(dueHints(h, 0).length === 0 && affordableSuper(h) === -1 && affordableForever(h) === -1, 'a new game gets no hints');
+  h.lifetime = lifetimeForAngels(5);
+  ok(canAscend(h) && !dueHints(h, 0).some((hint) => hint.id === 'ascend'), 'no ascend hint for a small claim');
+  h.lifetime = lifetimeForAngels(40);
+  const ascendHint = dueHints(h, 0).find((hint) => hint.id === 'ascend');
+  ok(ascendHint !== undefined && ascendHint.message.includes('+40 Angel Cats'), 'ascend hint once ascending doubles profits');
+  h.fish = 1e4;
+  h.ascensions = 1;
+  ok(dueHints(h, 0).map((hint) => hint.id).join() === 'ascend,fish', 'fish hint after the ascend hint');
+  const hints = dueHints(h, 0);
+  ok(pickHint(hints, 'heaven', 5000, {})?.id === 'fish', 'the open tab gets no hint');
+  ok(pickHint(hints, 'businesses', 5000, { ascend: 5000 - HINT_REPEAT + 1 })?.id === 'fish' && pickHint(hints, 'businesses', 5000, { ascend: 5000 - HINT_REPEAT })?.id === 'ascend', 'a hint waits HINT_REPEAT before coming back');
+  const ready = newState();
+  ready.superManagers = [true];
+  ready.money = fast.cost;
+  startInvestment(ready, fast, 0);
+  ok(dueHints(ready, fast.minutes * 60000).some((hint) => hint.id === 'invest' && hint.tab === 'investors'), 'ready investments get a hint');
+  const supers = newState();
+  supers.money = 1e30;
+  buy(supers, 5, 1);
+  ok(affordableSuper(supers) === 0 && dueHints(supers, 0).some((hint) => hint.id === 'super'), 'an affordable Super Manager gets a hint');
+}
+
+// play time: kept through ascending and saves, bad values fall back
+{
+  ok(fmtDuration(90061) === '25h 1m' && fmtDuration(59) === '0h 0m', 'durations past a day');
+  const played = { ...newState(), playSeconds: 1234, startedAt: 1000, lifetime: lifetimeForAngels(10) };
+  const after = load(JSON.stringify(ascend(played)));
+  ok(after.playSeconds === 1234 && after.startedAt === 1000, 'play time survives ascending and saves');
+  ok(restartedState(played).playSeconds === 0 && restartedState(played).startedAt > 1000, 'a new game restarts the clock');
+  const legacyTime = load(JSON.stringify({ biz: newState().biz, playSeconds: 'x', startedAt: -5 }));
+  ok(legacyTime.playSeconds === 0 && legacyTime.startedAt > 0, 'bad play time never costs a save');
+  console.log('investor boost, hint and play time checks ok');
+}
 
 // listed cats (Diamond or Golden Fish) are never handed out by luck, and fish cats cost fish
 {

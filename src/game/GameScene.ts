@@ -8,7 +8,7 @@ import { canVisitCatShop } from '../logic/catShop.ts';
 import { investorsOpen } from '../logic/investors.ts';
 import { stepTrack } from '../logic/music.ts';
 import { BUSINESSES } from '../logic/data/businesses.ts';
-import { accessoryTipDue, autoHireFirstManager, managerTipDue, managerTipMessage, managerTipTarget } from '../logic/tips.ts';
+import { accessoryTipDue, autoHireFirstManager, dueHints, HINT_GAP, type Hint, managerTipDue, managerTipMessage, managerTipTarget, pickHint } from '../logic/tips.ts';
 import type { State } from '../logic/state.ts';
 import { isVictory } from '../logic/victory.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.ts';
@@ -49,6 +49,10 @@ export class GameScene extends Phaser.Scene {
   private lastBoost = 0;
   private tipTarget = -1;
   private tipSeconds = 0;
+  /** Seconds this session, when the last hint showed, and when each one did. */
+  private hintClock = 0;
+  private lastHintAt = 0;
+  private hintShown: Partial<Record<Hint['id'], number>> = {};
   private removeAccessoryTip?: () => void;
   buyBox!: Phaser.GameObjects.Container;
 
@@ -141,6 +145,7 @@ export class GameScene extends Phaser.Scene {
 
   update(_: number, deltaMs: number) {
     tick(this.s, deltaMs / 1000);
+    this.s.playSeconds += deltaMs / 1000; // Phaser stops in hidden tabs, so only time on screen counts
     // Zoomies can start from a stray, a cheat or a cat reward; this catches them all in one place.
     if (this.s.boost > 0 && this.lastBoost <= 0) this.sfx.play('zoomies');
     this.lastBoost = this.s.boost;
@@ -348,7 +353,7 @@ export class GameScene extends Phaser.Scene {
     this.save();
   }
 
-  /** Early-game guidance, checked once a second. */
+  /** Guidance, checked once a second: early-game tips, then occasional hints. */
   private earlyTips() {
     if (this.touring) return;
     const { s } = this;
@@ -368,6 +373,12 @@ export class GameScene extends Phaser.Scene {
       this.removeAccessoryTip = showAccessoryTip(this, () => this.dismissAccessoryTip());
       this.sfx.play('notify');
     }
+    this.hintClock++;
+    if (this.hintClock - this.lastHintAt < HINT_GAP) return;
+    const hint = pickHint(dueHints(s, Date.now()), this.tab, this.hintClock, this.hintShown);
+    if (!hint) return;
+    this.ui.toast(hint.message, 'hint', hint.icon);
+    this.hintShown[hint.id] = this.lastHintAt = this.hintClock;
   }
 
   private awardTick() {
