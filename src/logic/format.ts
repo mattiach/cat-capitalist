@@ -11,6 +11,9 @@ export function fmt(n: number) {
 export const fmtTime = (sec: number) =>
   new Date(Math.ceil(Math.max(0, sec)) * 1000).toISOString().slice(11, 19);
 
+/** Hours and minutes, for spans that can run past a day. */
+export const fmtDuration = (sec: number) => `${Math.floor(sec / 3600)}h ${Math.floor(sec / 60) % 60}m`;
+
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 

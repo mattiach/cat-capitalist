@@ -5,7 +5,7 @@ import { C, CX, CY, FONT, MUTED, RED, ROW_H, ROW_W, textRes, VIEW_H, VIEW_W } fr
 import type { Sfx } from '../sfx.ts';
 import type { Cue } from '../sfxCues.ts';
 
-export type ToastKind = 'info' | 'tip' | 'important' | 'currency' | 'cat' | 'award' | 'upgrade' | 'music' | 'rare' | 'diamond';
+export type ToastKind = 'info' | 'tip' | 'hint' | 'important' | 'currency' | 'cat' | 'award' | 'upgrade' | 'music' | 'rare' | 'diamond';
 
 /** Look and sound of each notification. `big` ones get the center-stage banner, glow and sparkles. */
 const TOASTS: Record<ToastKind, { title: string; icon: IconName; color: number; cue: Cue; big?: boolean }> = {
@@ -16,6 +16,8 @@ const TOASTS: Record<ToastKind, { title: string; icon: IconName; color: number; 
   upgrade: { title: 'UPGRADE', icon: 'arrowUp', color: 0x4da3ff, cue: 'purchase' },
   music: { title: 'MUSIC', icon: 'note', color: 0xb06bff, cue: 'select' },
   tip: { title: 'CAT TIP', icon: 'paw', color: C.orange, cue: 'notify', big: true },
+  /** The quiet kind of tip: a card on the side, never the banner. */
+  hint: { title: 'CAT TIP', icon: 'paw', color: C.orange, cue: 'notify' },
   important: { title: 'IMPORTANT', icon: 'star', color: C.gold, cue: 'rare', big: true },
   rare: { title: 'RARE REWARD', icon: 'star', color: C.gold, cue: 'rare', big: true },
   diamond: { title: 'DIAMOND!', icon: 'diamond', color: C.diamond, cue: 'diamond', big: true },

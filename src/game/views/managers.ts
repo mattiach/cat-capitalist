@@ -3,13 +3,21 @@ import { hire, managerCost } from '../../logic/economy.ts';
 import { fmt } from '../../logic/format.ts';
 import { drawBusinessIcon } from '../art/businessIcon.ts';
 import { drawCat } from '../art/drawCat.ts';
-import { C, CX, CY, MUTED, RED } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, MUTED, RED } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { MANAGER_LOOKS, showManagerIntro } from '../ui/managerIntro.ts';
 
 export function managersView(game: GameScene) {
   const { ui } = game;
-  ui.title('Managers', 'Managers run a business on their own — even while you nap.');
+  ui.title('Managers', 'Managers run a business on their own — even while you nap.').setX(BUY_ALL_X - 95);
+  // Cheapest first; the intro panels are skipped, they would only queue up one after another.
+  ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Hire all', C.green, () => {
+    const hired = BUSINESSES.map((_, i) => i).sort((a, b) => managerCost(game.s, a) - managerCost(game.s, b)).filter((i) => hire(game.s, i));
+    if (!hired.length) return ui.floatText(BUY_ALL_X, CY + 40, 'Nothing affordable!', RED);
+    hired.forEach((i) => game.clearNew(i));
+    game.save();
+    ui.toast(hired.length === 1 ? `${BUSINESSES[hired[0]].manager} hired!` : `${hired.length} managers hired!`, 'upgrade', 'tie', 'purchase');
+  }, 15, 'tie');
   const buttons = BUSINESSES.map((biz, i) => {
     const x = CX + (i < 5 ? 0 : 532);
     const y = CY + 50 + (i % 5) * 110;

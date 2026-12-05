@@ -1,4 +1,5 @@
 import { INVESTORS, type Investor } from './data/investors.ts';
+import { angelMult } from './prestige.ts';
 import { spend, type State } from './state.ts';
 
 export type InvestorStatus = 'available' | 'investing' | 'ready' | 'cooldown';
@@ -7,8 +8,9 @@ export type InvestorStatus = 'available' | 'investing' | 'ready' | 'cooldown';
 export const INVESTORS_REQUIRED_SUPERS = 1;
 export const investorsOpen = (s: State) => s.superManagers.filter(Boolean).length >= INVESTORS_REQUIRED_SUPERS;
 
-export const investorReturn = (investor: Investor) => investor.trade ? 0 : investor.cost * (1 + investor.profitRate);
-export const investorProfit = (investor: Investor) => investor.trade ? 0 : investor.cost * investor.profitRate;
+/** Angel Cats multiply the profit like they multiply business profits; trades pay the same at any point. */
+export const investorProfit = (s: State, investor: Investor) => investor.trade ? 0 : investor.cost * investor.profitRate * angelMult(s.angels);
+export const investorReturn = (s: State, investor: Investor) => investor.trade ? 0 : investor.cost + investorProfit(s, investor);
 
 /** Everything is worked out from absolute times, so investments and cooldowns keep running while the game is closed. */
 export function investorStatus(s: State, id: string, now: number): InvestorStatus {
@@ -36,10 +38,14 @@ export function collectInvestment(s: State, investor: Investor, now: number) {
   const { trade } = investor;
   if (trade) s[trade.currency] += trade.amount;
   if (trade?.currency === 'diamonds') s.diamondsFound += trade.amount;
-  s.money += investorReturn(investor);
-  s.lifetime += investorProfit(investor);
+  s.money += investorReturn(s, investor);
+  s.lifetime += investorProfit(s, investor);
   s.investments[investor.id] = investor.cooldownMinutes ? { cooldownUntil: now + investor.cooldownMinutes * 60000 } : {};
   return true;
 }
 
+/** Starts every offer the money covers, priciest first so Diamonds and big returns come before pocket change. */
+export const investAll = (s: State, now: number) => [...INVESTORS].reverse().filter((investor) => startInvestment(s, investor, now));
+
+export const readyInvestments = (s: State, now: number) => INVESTORS.filter((investor) => investorStatus(s, investor.id, now) === 'ready');
 export const anyInvestmentReady = (s: State, now: number) => INVESTORS.some((investor) => investorStatus(s, investor.id, now) === 'ready');

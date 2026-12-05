@@ -149,7 +149,7 @@ function play() {
     }
     if (investorsOpen(s)) for (const investor of INVESTORS) {
       const now = t * 1000;
-      if (collectInvestment(s, investor, now)) investorEarnings += investorProfit(investor);
+      if (collectInvestment(s, investor, now)) investorEarnings += investorProfit(s, investor);
       if (investorStatus(s, investor.id, now) === 'available' && s.money * INVEST_SHARE >= investor.cost) startInvestment(s, investor, now);
     }
     if (!investorShare && s.lifetime >= 1e15) investorShare = investorEarnings / s.lifetime;
