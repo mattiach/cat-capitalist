@@ -70,6 +70,7 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
           ui.burst(x + 40, buttonY, C.gold);
           ui.toast(`${u.name} purchased!`, 'upgrade', (ix, iy, size) => drawBusinessIcon(game, ix, iy, size, u.target));
           game.save();
+          refresh();
         }, 15);
         return { k: u.k, cost: u.cost, btn, card, newTag: ui.newTag(x + 340, y + 18) };
       });
@@ -82,15 +83,16 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
   }) : undefined;
   drawPage();
   // Only the page on screen, cheapest first, so the player sees everything they pay for.
-  ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
+  const buyPageButton = ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
     const bought = rows.filter((row) => buyUpgrade(game.s, row.k));
     if (!bought.length) return ui.floatText(BUY_ALL_X, PAGER_Y - 24, 'Nothing affordable!', RED);
     bought.forEach((row) => game.clearNew(row.k));
     game.save();
     ui.toast(bought.length === 1 ? `${UPGRADES[bought[0].k].name} purchased!` : `${bought.length} upgrades purchased!`, 'upgrade');
+    refresh();
   }, 13, 'shoppingBag');
 
-  return () => {
+  const refresh = () => {
     countLabel.setText(`Money · lost when you ascend · ${game.s.upgrades.filter(Boolean).length}/${UPGRADES.length} bought`);
     const hasNew = (test: (itemPage: number) => boolean) => list.some((u, order) => test(pageOf(order)) && game.isNew(u.k));
     showPager?.(page, pageCount, hasNew((p) => p < page), hasNew((p) => p > page));
@@ -103,5 +105,7 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
       btn.setColor(bought ? C.purchased : game.s.money >= cost ? C.green : C.unavailable);
       if (bought) card.setFillStyle(C.cardLight).setStrokeStyle(2, C.purchased);
     });
+    buyPageButton.setVisible(!rows.every(({ k }) => game.s.upgrades[k]));
   };
+  return refresh;
 }
