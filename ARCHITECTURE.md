@@ -503,7 +503,7 @@ Tuned in `logic/data/diamonds.ts`. Money turns into Golden Fish or Diamonds only
 - **Stray cats:** a 1% chance per catch.
 - **Legendary discoveries:** +1 the first time each Legendary cat without a Diamond price joins the collection. Owning a cat already means no reward, so reloading or re-adding can't pay twice.
 - **Super managers:** buying the first Tuna Cannery pays 1 once, and Admiral Bluefin and Galactic Overlord Fluff pay 1 each when hired.
-- **Investors:** Sable Venture trades for 1 Diamond with no cooldown and Vector Sterling for 3, the main source once they open.
+- **Investors:** Sable Venture trades for 1 Diamond with no cooldown and Vector Sterling for 5, the main source once they open.
 - **Boutique:** three items pay 1 Diamond once.
 - **Diamond cats:** `DIAMOND_CATS` lists breed + coat combinations sold for Diamonds right in the Cat Lounge grid. Like the Golden Fish cats, they never come from strays, gifts or the Cat Shop, and they never pay Diamonds back.
 

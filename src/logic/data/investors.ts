@@ -26,5 +26,5 @@ export const INVESTORS: Investor[] = [
   { id: 'coco', name: 'Coco Dividend', description: 'Opens a cat café on every sunny corner.', look: { breed: 2, coat: 0, head: 6, face: -1, neck: 7 }, cost: 100e12, profitRate: 0, trade: { currency: 'fish', amount: 5 }, minutes: 30, cooldownMinutes: 100 },
   { id: 'marlin', name: 'Marlin Fundsworth', description: 'Runs a hedge fund for deep-sea tuna.', look: { breed: 4, coat: 3, head: 8, face: 2, neck: -1 }, cost: 2e15, profitRate: 0, trade: { currency: 'fish', amount: 10 }, minutes: 30, cooldownMinutes: 160 },
   { id: 'sable', name: 'Sable Venture', description: 'Backs bold startups that scratch things.', look: { breed: 6, coat: 1, head: -1, face: 9, neck: 4 }, cost: 100e15, profitRate: 0, trade: { currency: 'diamonds', amount: 1 }, minutes: 40, cooldownMinutes: 0 },
-  { id: 'vector', name: 'Vector Sterling', description: 'Funds laser research. The dot must fall.', look: { breed: 5, coat: 2, head: -1, face: 9, neck: 7 }, cost: 10e21, profitRate: 0, trade: { currency: 'diamonds', amount: 3 }, minutes: 60, cooldownMinutes: 60 },
+  { id: 'vector', name: 'Vector Sterling', description: 'Funds laser research. The dot must fall.', look: { breed: 5, coat: 2, head: -1, face: 9, neck: 7 }, cost: 10e21, profitRate: 0, trade: { currency: 'diamonds', amount: 5 }, minutes: 60, cooldownMinutes: 60 },
 ];

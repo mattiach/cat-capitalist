@@ -29,8 +29,8 @@ const TOAST_GAP = 10;
 
 /** A named icon, or a function drawing a custom one of radius r at (x, y). */
 export type ToastIcon = IconName | ((x: number, y: number, r: number) => Phaser.GameObjects.Container);
-type ToastRequest = { message: string; kind: ToastKind; icon?: ToastIcon; cue?: Cue };
-type ToastCard = { box: Phaser.GameObjects.Container; h: number };
+type ToastRequest = { message: string; kind: ToastKind; icon?: ToastIcon; cue?: Cue; count?: number; right?: number; top?: number };
+type ToastCard = { box: Phaser.GameObjects.Container; h: number; right: number; top: number };
 
 export type Button = {
   bg: Phaser.GameObjects.Rectangle;
@@ -286,8 +286,10 @@ export class Ui {
    * Notifications ignore the pointer, so they never block a click on what's underneath.
    * The sound comes with the notification, so it is heard when it appears. `cue` overrides the kind's usual one.
    */
-  toast(message: string, kind: ToastKind = 'info', icon?: ToastIcon, cue?: Cue) {
-    this.toastQueue.push({ message, kind, icon, cue });
+  toast(message: string, kind: ToastKind = 'info', icon?: ToastIcon, cue?: Cue, right?: number, top?: number) {
+    const queued = this.toastQueue.find((request) => request.message === message && request.kind === kind && request.icon === icon && request.cue === cue && request.right === right && request.top === top);
+    if (queued) queued.count = (queued.count ?? 1) + 1;
+    else this.toastQueue.push({ message, kind, icon, cue, right, top });
     this.pumpToasts();
   }
 
@@ -304,13 +306,13 @@ export class Ui {
   }
 
   /** The shared look: rounded card, colored icon badge, kind title, message. */
-  private buildToast({ message, kind, icon }: ToastRequest, big: boolean) {
+  private buildToast({ message, kind, icon, count }: ToastRequest, big: boolean) {
     const style = TOASTS[kind];
     const res = textRes(this.scene);
     const badge = big ? 34 : 24;
     const textX = badge * 2 + 12;
     const title = this.scene.add.text(0, 0, style.title, { fontFamily: FONT, fontSize: big ? '16px' : '12px', color: hex(style.color), fontStyle: 'bold', resolution: res });
-    const body = this.scene.add.text(0, 0, message, {
+    const body = this.scene.add.text(0, 0, count && count > 1 ? `${message} ×${count}` : message, {
       fontFamily: FONT, fontSize: big ? '21px' : '15px', color: '#ffffff', fontStyle: 'bold', resolution: res,
       wordWrap: { width: big ? 400 : 216 },
     });
@@ -330,13 +332,16 @@ export class Ui {
 
   private showCard(request: ToastRequest) {
     const { box, emoji, w, h } = this.buildToast(request, false);
-    const entry: ToastCard = { box, h };
-    const y = this.toastCards.reduce((sum, item) => sum + item.h + TOAST_GAP, TOAST_TOP) + h / 2;
+    const right = request.right ?? TOAST_RIGHT;
+    const top = request.top ?? TOAST_TOP;
+    const entry: ToastCard = { box, h, right, top };
+    const stack = this.toastCards.filter((item) => item.right === right && item.top === top);
+    const y = stack.reduce((sum, item) => sum + item.h + TOAST_GAP, top) + h / 2;
     this.toastCards.push(entry);
-    box.setPosition(TOAST_RIGHT - w / 2, y);
+    box.setPosition(right - w / 2, y);
     if (!this.reduceMotion) {
-      box.setPosition(TOAST_RIGHT + w, y);
-      this.scene.tweens.add({ targets: box, x: TOAST_RIGHT - w / 2, duration: 340, ease: 'Back.Out' });
+      box.setPosition(right + w, y);
+      this.scene.tweens.add({ targets: box, x: right - w / 2, duration: 340, ease: 'Back.Out' });
       this.pop(emoji);
     }
     this.scene.tweens.add({
@@ -352,10 +357,19 @@ export class Ui {
 
   /** Closes the gap a finished card left, by sliding the rest up. */
   private layoutToasts() {
-    let top = TOAST_TOP;
-    for (const { box, h } of this.toastCards) {
-      this.scene.tweens.add({ targets: box, y: top + h / 2, duration: this.reduceMotion ? 0 : 180, ease: 'Quad.Out' });
-      top += h + TOAST_GAP;
+    const stacks = new Map<string, { top: number; cards: ToastCard[] }>();
+    for (const card of this.toastCards) {
+      const key = `${card.right}:${card.top}`;
+      const stack = stacks.get(key) ?? { top: card.top, cards: [] };
+      stack.cards.push(card);
+      stacks.set(key, stack);
+    }
+    for (const stack of stacks.values()) {
+      let top = stack.top;
+      for (const { box, h } of stack.cards) {
+        this.scene.tweens.add({ targets: box, y: top + h / 2, duration: this.reduceMotion ? 0 : 180, ease: 'Quad.Out' });
+        top += h + TOAST_GAP;
+      }
     }
   }
 

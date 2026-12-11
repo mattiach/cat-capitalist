@@ -49,13 +49,20 @@ function confirmInvestment(game: GameScene, investor: Investor) {
 
 export function investorsView(game: GameScene) {
   const { ui } = game;
-  ui.title('Investors', 'Angel Cats boost every profit. Ascending cancels anything not collected.').setX(BUY_ALL_X - 95);
+  ui.title('Investors', 'Angel Cats boost every profit. Ascending cancels anything not collected.').setX(BUY_ALL_X - 350);
   ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Invest all', C.green, () => {
     const started = investAll(game.s, Date.now());
     if (!started.length) return ui.floatText(BUY_ALL_X, CY + 40, 'Nothing affordable!', RED);
     game.save();
-    ui.toast(started.length === 1 ? `Invested with ${started[0].name}` : `Invested with ${started.length} investors`, 'currency', 'briefcase', 'purchase');
+    ui.toast(started.length === 1 ? `Invested with ${started[0].name}` : `Invested with ${started.length} investors`, 'currency', 'briefcase', 'purchase', undefined, CY + 60);
   }, 15, 'briefcase');
+  ui.button(BUY_ALL_X - 164, CY + 14, 150, 34, 'Collect all', C.gold, () => {
+    const now = Date.now();
+    const collected = INVESTORS.filter((investor) => collectInvestment(game.s, investor, now));
+    if (!collected.length) return ui.floatText(BUY_ALL_X - 164, CY + 40, 'Nothing ready!', RED);
+    game.save();
+    ui.toast(collected.length === 1 ? `${collected[0].name} collected` : `Collected ${collected.length} investments`, 'currency', 'coins', 'collect', undefined, CY + 60);
+  }, 15, 'coins');
   const cards = INVESTORS.map((investor, i) => {
     const x = CX + (i % 2) * 532;
     const y = CY + 50 + Math.floor(i / 2) * 136;
@@ -86,7 +93,7 @@ export function investorsView(game: GameScene) {
         game.save();
         ui.burst(x + 50, y + 66, C.gold);
         if (investor.trade?.currency === 'diamonds') ui.toast(`${investor.name} paid ${get.text}`, 'diamond');
-        else ui.toast(`${investor.name} paid ${get.text}`, 'currency', get.icon, investor.trade ? 'fish' : 'collect');
+        else ui.toast(`${investor.name} paid ${get.text}`, 'currency', get.icon, investor.trade ? 'fish' : 'collect', undefined, CY + 60);
       }
     }, 15);
     return { investor, x, y, card, status, bar, btn };

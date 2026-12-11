@@ -90,6 +90,7 @@ export function boutiqueView(game: GameScene) {
           else ui.toast(`${a.name} unlocked!${reward}`, a.reward?.kind === 'money' || a.reward?.kind === 'fish' ? 'currency' : 'upgrade', a.icon);
           game.sidebar.drawFavorite();
           game.save();
+          refresh();
           if (purchase.gift) revealCat(game, purchase.gift.cat, purchase.gift.reward);
         }, 14);
         return { button, index: k, newTag: ui.newTag(x + 226, y + 46) };
@@ -103,7 +104,7 @@ export function boutiqueView(game: GameScene) {
     refresh();
   });
   // Only the page on screen, and never with Diamonds: those stay a deliberate choice.
-  ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
+  const buyPageButton = ui.button(BUY_ALL_X, PAGER_Y, 150, 30, 'Buy page', C.green, () => {
     const diamondsBefore = game.s.diamonds;
     const bought = buttons.map(({ index }) => index).filter((k) => !ACCESSORIES[k].diamondCost).flatMap((k) => {
       const purchase = buyAccessory(game.s, k);
@@ -116,6 +117,7 @@ export function boutiqueView(game: GameScene) {
     if (game.s.diamonds > diamondsBefore) ui.toast(`+${game.s.diamonds - diamondsBefore} Diamond!`, 'diamond');
     game.sidebar.drawFavorite();
     game.save();
+    refresh();
     // One reveal is enough: any other gifted cat is waiting in the Cat Lounge.
     const gift = bought.findLast((item) => item.gift)?.gift;
     if (gift) revealCat(game, gift.cat, gift.reward);
@@ -147,6 +149,7 @@ export function boutiqueView(game: GameScene) {
       btn.setDisabled(owned);
       btn.setColor(owned ? C.purchased : canAffordAccessory(game.s, index) ? C.green : C.unavailable);
     });
+    buyPageButton.setVisible(!buttons.every(({ index }) => game.s.accessories[index]));
     const newOnPage = (test: (itemPage: number) => boolean) => catalog.some((k, order) => test(pageOf(order)) && game.isNew(k));
     showPager(page, pageCount(), newOnPage((p) => p < page), newOnPage((p) => p > page));
   };

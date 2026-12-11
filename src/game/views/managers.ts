@@ -11,7 +11,7 @@ export function managersView(game: GameScene) {
   const { ui } = game;
   ui.title('Managers', 'Managers run a business on their own — even while you nap.').setX(BUY_ALL_X - 95);
   // Cheapest first; the intro panels are skipped, they would only queue up one after another.
-  ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Hire all', C.green, () => {
+  const hireAll = ui.button(BUY_ALL_X, CY + 14, 150, 34, 'Hire all', C.green, () => {
     const hired = BUSINESSES.map((_, i) => i).sort((a, b) => managerCost(game.s, a) - managerCost(game.s, b)).filter((i) => hire(game.s, i));
     if (!hired.length) return ui.floatText(BUY_ALL_X, CY + 40, 'Nothing affordable!', RED);
     hired.forEach((i) => game.clearNew(i));
@@ -38,14 +38,19 @@ export function managersView(game: GameScene) {
     return { btn, newTag: ui.newTag(x + 26, y + 16) };
   });
 
-  return () => buttons.forEach(({ btn, newTag }, i) => {
-    newTag.setVisible(game.isNew(i));
-    const hired = game.s.biz[i].manager;
-    const price = managerCost(game.s, i);
-    const unlocked = game.s.biz[i].owned > 0;
-    if (hired) btn.setLabel('Hired', 'check');
-    else btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
-    btn.setDisabled(hired || !unlocked);
-    btn.setColor(hired ? C.purchased : !unlocked ? C.unavailable : game.s.money >= price ? C.green : C.grey);
-  });
+  return () => {
+    const allHired = game.s.biz.every((biz) => biz.manager);
+    hireAll.setDisabled(allHired);
+    hireAll.setColor(allHired ? C.purchased : C.green);
+    buttons.forEach(({ btn, newTag }, i) => {
+      newTag.setVisible(game.isNew(i));
+      const hired = game.s.biz[i].manager;
+      const price = managerCost(game.s, i);
+      const unlocked = game.s.biz[i].owned > 0;
+      if (hired) btn.setLabel('Hired', 'check');
+      else btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
+      btn.setDisabled(hired || !unlocked);
+      btn.setColor(hired ? C.purchased : !unlocked ? C.unavailable : game.s.money >= price ? C.green : C.grey);
+    });
+  };
 }
