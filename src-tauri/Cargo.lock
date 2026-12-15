@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "cat-capitalist"
-version = "2.2.6"
+version = "2.2.7"
 dependencies = [
  "serde",
  "serde_json",
