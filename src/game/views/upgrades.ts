@@ -1,6 +1,6 @@
 import { BUSINESSES } from '../../logic/data/businesses.ts';
-import { UPGRADES } from '../../logic/data/upgrades.ts';
-import { PERMANENT_UPGRADES } from '../../logic/data/permanentUpgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from '../../logic/data/upgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from '../../logic/data/permanentUpgrades.ts';
 import type { IconName } from '../../logic/data/iconNames.ts';
 import { buyUpgrade } from '../../logic/economy.ts';
 import { fmt } from '../../logic/format.ts';
@@ -24,7 +24,7 @@ export function upgradesView(game: GameScene) {
   const foreverOpen = game.canVisitHeaven();
   if (!foreverOpen) section = 'run';
   // A NEW tag on the other tab says something just unlocked there.
-  const newIn = (s: Section) => s === 'run' ? UPGRADES.some((_, k) => game.isNew(k)) : PERMANENT_UPGRADES.some((_, k) => game.isNew(`p${k}`));
+  const newIn = (s: Section) => s === 'run' ? UPGRADES.some((u, k) => !RETIRED_UPGRADE_NAMES.has(u.name) && game.isNew(k)) : PERMANENT_UPGRADES.some((u, k) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) && game.isNew(`p${k}`));
   const countLabel = ui.title('The Fur Emporium', '');
   const tabs: [Section, string, IconName][] = [['run', 'This Run', 'coin'], ['forever', 'Forever', 'fish']];
   tabs.forEach(([id, label, icon], n) => {
@@ -48,7 +48,7 @@ export function upgradesView(game: GameScene) {
 function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
   const { ui } = game;
   countLabel.setColor(hex(C.pink));
-  const list = UPGRADES.map((u, k) => ({ ...u, k })).sort((a, b) => a.cost - b.cost);
+  const list = UPGRADES.map((u, k) => ({ ...u, k })).filter((u) => !RETIRED_UPGRADE_NAMES.has(u.name)).sort((a, b) => a.cost - b.cost);
   const pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   // Open on the first page holding something new, so it can't be missed.
   let page = pageOf(Math.max(0, list.findIndex((u) => game.isNew(u.k))));
@@ -93,7 +93,7 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
   }, 13, 'shoppingBag');
 
   const refresh = () => {
-    countLabel.setText(`Money · lost when you ascend · ${game.s.upgrades.filter(Boolean).length}/${UPGRADES.length} bought`);
+    countLabel.setText(`Money · lost when you ascend · ${list.filter((u) => game.s.upgrades[u.k]).length}/${list.length} bought`);
     const hasNew = (test: (itemPage: number) => boolean) => list.some((u, order) => test(pageOf(order)) && game.isNew(u.k));
     showPager?.(page, pageCount, hasNew((p) => p < page), hasNew((p) => p > page));
     rows.forEach(({ k, cost, btn, card, newTag }) => {

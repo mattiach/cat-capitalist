@@ -18,9 +18,9 @@ export const angelsToClaim = (s: State) =>
 export const ascendFish = (claim: number) => Math.min(MAX_ASCEND_FISH, 5 * Math.floor(Math.sqrt(claim)));
 export const canVisitHeaven = (s: State) => s.ascensions > 0 || angelsToClaim(s) > 0;
 
-/** Smallest claim worth a reset: at least 2 Angel Cats and 10% of those already owned, or whatever is left under the cap. */
+/** Smallest claim worth a reset: at least 2 Angel Cats, at most 10, or whatever is left under the cap. */
 export const minAscendClaim = (s: State) =>
-  Math.min(MAX_ANGELS - s.angels, Math.max(MIN_ASCEND_ANGELS, Math.ceil(s.angels * MIN_ASCEND_GROWTH)));
+  Math.min(MAX_ANGELS - s.angels, Math.min(10, Math.max(MIN_ASCEND_ANGELS, Math.ceil(s.angels * MIN_ASCEND_GROWTH))));
 export const canAscend = (s: State) => angelsToClaim(s) > 0 && angelsToClaim(s) >= minAscendClaim(s);
 
 /** Lifetime earnings needed to have earned `angels` Angel Cats in total. The margin beats float rounding in angelsToClaim. */

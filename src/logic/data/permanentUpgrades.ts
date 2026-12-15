@@ -30,7 +30,7 @@ export const PERMANENT_UPGRADES: PermanentUpgrade[] = [
   { name: 'Turbo Tail', description: 'All business cycles are 25% faster.', icon: 'rocket', cost: 400, ascensions: 1, requires: 5, speed: 1.25, effect: 'turboTail' },
   { name: 'Feline Fortune', description: 'All profits x3.', icon: 'trophy', cost: 450, ascensions: 1, requires: 6, profit: 3, effect: 'profit3' },
   // Late-late game
-  { name: 'Ninth Life Vault', description: 'All profits x5.', icon: 'bank', cost: 650, ascensions: 1, requires: 8, profit: 5, effect: 'profit5' },
+  { name: 'Ninth Life Vault', description: 'All profits x5.', icon: 'bank', cost: 400, ascensions: 1, requires: 8, profit: 5, effect: 'profit5' },
   { name: 'Eternal Purr', description: 'All profits x10.', icon: 'infinity', cost: 900, ascensions: 1, requires: 9, profit: 10, effect: 'profit10' },
   // Stepping stones between the tiers above
   { name: 'Window Shopper', description: 'Boutique and Music Store cost 10% less.', icon: 'shoppingBag', cost: 8, ascensions: 0, effect: 'shop10' },
@@ -48,6 +48,9 @@ export const PERMANENT_UPGRADES: PermanentUpgrade[] = [
   { name: 'Golden Net', description: 'Lucky purchases find 2 Golden Fish.', icon: 'pouch', cost: 260, ascensions: 1, requires: 17, effect: 'luckyFishDouble' },
   { name: 'Catnip Gold Pass', description: 'Cat Shop discount becomes 30%.', icon: 'medal', cost: 300, ascensions: 1, requires: 18, effect: 'catShop30' },
 ];
+
+/** Retired from the shop; keep its save index and effect for existing games. */
+export const RETIRED_PERMANENT_UPGRADE_NAMES = new Set(['Eternal Purr']);
 
 type Perks = { permanentUpgrades: boolean[] };
 export const hasPerk = (s: Perks, effect: string) => PERMANENT_UPGRADES.some((upgrade, k) => s.permanentUpgrades[k] && upgrade.effect === effect);

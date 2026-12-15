@@ -107,7 +107,8 @@ for (const [i] of p.biz.entries()) {
 }
 // late-game permanent upgrades: priced above the early ones, gated in tiers, and they stack
 const lateUpgrades = PERMANENT_UPGRADES.slice(6, 11);
-ok(PERMANENT_UPGRADES.every((u) => u.ascensions <= 1) && PERMANENT_UPGRADES.every((u) => u.requires === undefined || PERMANENT_UPGRADES[u.requires].cost < u.cost), 'every permanent upgrade after one ascension, each tier pricier than the last');
+ok(PERMANENT_UPGRADES.every((u) => u.ascensions <= 1) && PERMANENT_UPGRADES.every((u) => u.requires === undefined || u.name === 'Ninth Life Vault' || PERMANENT_UPGRADES[u.requires].cost < u.cost), 'permanent upgrade requirements are reachable after one ascension');
+ok(PERMANENT_UPGRADES.find((u) => u.name === 'Ninth Life Vault')?.cost === 400, 'Ninth Life Vault costs 400 Golden Fish');
 ok(lateUpgrades.length >= 3 && lateUpgrades.every((u) => u.cost > PERMANENT_UPGRADES[5].cost && u.ascensions === 1 && (u.profit ?? u.speed ?? 0) > 1), 'late upgrades are expensive, gated and useful');
 const lateBuyer = newState();
 lateBuyer.fish = 1e4;
@@ -136,10 +137,10 @@ a.lifetime = lifetimeForAngels(2);
 ok(angelsToClaim(a) === 2 && canAscend(a), 'two Angel Cats can ascend');
 const veteran = newState();
 veteran.angels = 500;
-veteran.lifetime = lifetimeForAngels(549);
-ok(minAscendClaim(veteran) === 50 && !canAscend(veteran), 'gain must keep up with Angel Cats owned');
-veteran.lifetime = lifetimeForAngels(1100);
-ok(canAscend(veteran), 'a 10% gain can ascend');
+veteran.lifetime = lifetimeForAngels(509);
+ok(minAscendClaim(veteran) === 10 && !canAscend(veteran), 'ascension requirement is capped at 10 Angel Cats');
+veteran.lifetime = lifetimeForAngels(510);
+ok(canAscend(veteran), '10 Angel Cats can ascend even with 500 already owned');
 for (let n = 1; n <= MAX_ANGELS; n += 7) {
   const probe = newState();
   probe.lifetime = lifetimeForAngels(n);
@@ -160,6 +161,13 @@ ok(!isVictory(won), 'LION alone is not a victory');
 won.superManagers = SUPER_MANAGERS.map(() => true);
 won.permanentUpgrades = PERMANENT_UPGRADES.map(() => true);
 ok(isVictory(won) && !isVictory({ ...won, cats: won.cats.slice(0, -1) }), 'victory needs everything');
+ok(isVictory({ ...won, awards: AWARDS.map(() => false) }), 'awards are not required for victory when all collections, shops, songs and managers are complete');
+ok(!isVictory({ ...won, upgrades: won.upgrades.map((_, i) => i === 0 ? false : true) }), 'victory requires all Fur Emporium upgrades');
+ok(!isVictory({ ...won, permanentUpgrades: won.permanentUpgrades.map((_, i) => i === 0 ? false : true) }), 'victory requires all Forever upgrades');
+ok(!isVictory({ ...won, accessories: won.accessories.map((_, i) => i === 0 ? false : true) }), 'victory requires all Boutique items');
+ok(!isVictory({ ...won, musicOwned: [] }), 'victory requires all songs');
+ok(!isVictory({ ...won, biz: won.biz.map((biz, i) => i === 0 ? { ...biz, manager: false } : biz) }), 'victory requires all business managers');
+ok(!isVictory({ ...won, superManagers: won.superManagers.map((_, i) => i === 0 ? false : true) }), 'victory requires all super managers');
 ok(isVictory({ ...won, accessories: ACCESSORIES.map((a) => !a.special) }) && ACCESSORIES.some((a) => a.special), 'Specials are never needed to win');
 const gifted = newState();
 const gift = redeemCheat(gifted, 'CAT');
