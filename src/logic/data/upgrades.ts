@@ -24,3 +24,6 @@ export const UPGRADES = [
   { name: 'Purring Universe', target: -1, cost: 1e33 },
   { name: 'The Infinite Nap', target: -1, cost: 1e37 },
 ];
+
+/** Retired from the shop; keep its save index and effect for existing games. */
+export const RETIRED_UPGRADE_NAMES = new Set(['The Infinite Nap']);

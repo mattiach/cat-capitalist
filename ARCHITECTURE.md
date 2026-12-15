@@ -547,7 +547,7 @@ Managed business cycles stay silent, since they never stop, and sound effects do
 - Ascending also pays `5 × floor(√claimed)` Golden Fish, at most 150 per ascension.
 - Owning everything (every cat, manager, upgrade, super manager, permanent upgrade, accessory, song and award) shows the full-screen victory (`logic/victory.ts`, `game/ui/victory.ts`) once: Start New Game or Continue.
 - It resets money, businesses, managers, upgrades, investments and Zoomies. Cats, accessories, awards, fish, Diamonds, Angel Cats, super managers, permanent upgrades, songs and lifetime earnings are kept.
-- Ascending requires a meaningful reward: at least 2 Angel Cats and at least 10% of the Angel Cats already owned, or whatever is left under the cap. Until then the button is disabled and Cat Heaven shows how much more to earn.
+- Ascending requires a meaningful reward: at least 2 Angel Cats, capped at 10 regardless of how many are already owned, or whatever is left under the cap. Until then the button is disabled and Cat Heaven shows how much more to earn.
 
 ### Permanent upgrades
 
@@ -564,8 +564,7 @@ Bought with Golden Fish in the Forever tab of the Fur Emporium and kept forever.
 | Golden Whiskers | All profits x2 | 250 🐟 | 1 | |
 | Turbo Tail | All business cycles are 25% faster | 400 🐟 | 1 | Lightning Paws |
 | Feline Fortune | All profits x3 | 450 🐟 | 1 | Golden Whiskers |
-| Ninth Life Vault | All profits x5 | 650 🐟 | 1 | Feline Fortune |
-| Eternal Purr | All profits x10 | 900 🐟 | 1 | Ninth Life Vault |
+| Ninth Life Vault | All profits x5 | 400 🐟 | 1 | Feline Fortune |
 
 The four cheapest stepping stones need no ascension; everything else opens with the first one, and the Golden Fish price alone paces them, from 8 to 900.
 
@@ -613,4 +612,4 @@ An item counts as unlocked when its tab opens, its requirements are met, or its 
 
 ## Permanent upgrade additions
 
-`logic/data/permanentUpgrades.ts` is the source of truth for all 25 permanent upgrades, including the stepping stones added after the tables above. Their discount tiers replace each other instead of multiplying. Lucky fish rolls live in `spend()` and only count purchases worth at least 1% of the player's money. Run `node src/logic/balance.ts` after changing any of them.
+`logic/data/permanentUpgrades.ts` is the source of truth for all permanent upgrades, including the stepping stones added after the tables above. Retired shop entries stay in the data arrays to preserve saved indexes but are omitted from the shop and completion requirements. Their discount tiers replace each other instead of multiplying. Lucky fish rolls live in `spend()` and only count purchases worth at least 1% of the player's money. Run `node src/logic/balance.ts` after changing any of them.

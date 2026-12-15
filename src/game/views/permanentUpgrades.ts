@@ -1,12 +1,12 @@
 import { buyPermanentUpgrade, permanentUpgradeLock } from '../../logic/economy.ts';
-import { PERMANENT_UPGRADES } from '../../logic/data/permanentUpgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from '../../logic/data/permanentUpgrades.ts';
 import { C, CX, GOLD, PAGER_GAP, PAGER_X, PAGER_Y, RED, ROW_GAP, ROW_TOP, ROW_W, ROWS_PER_COLUMN } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import type { Button } from '../ui/Ui.ts';
 
 const PAGE_SIZE = ROWS_PER_COLUMN * 2;
 /** Cheapest first, so the list reads as the road to the late game; saves keep each upgrade's position in PERMANENT_UPGRADES. */
-const ORDER = PERMANENT_UPGRADES.map((_, k) => k).sort((a, b) => PERMANENT_UPGRADES[a].cost - PERMANENT_UPGRADES[b].cost);
+const ORDER = PERMANENT_UPGRADES.map((_, k) => k).filter((k) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(PERMANENT_UPGRADES[k].name)).sort((a, b) => PERMANENT_UPGRADES[a].cost - PERMANENT_UPGRADES[b].cost);
 const PAGE_COUNT = Math.ceil(ORDER.length / PAGE_SIZE);
 const pageOf = (order: number) => Math.floor(order / PAGE_SIZE);
 
@@ -45,7 +45,7 @@ export function permanentUpgradesList(game: GameScene, countLabel: Phaser.GameOb
   drawPage();
 
   return () => {
-    countLabel.setText(`Golden Fish · kept when you ascend · ${game.s.permanentUpgrades.filter(Boolean).length}/${PERMANENT_UPGRADES.length} owned`);
+    countLabel.setText(`Golden Fish · kept when you ascend · ${ORDER.filter((k) => game.s.permanentUpgrades[k]).length}/${ORDER.length} owned`);
     const hasNew = (test: (itemPage: number) => boolean) => ORDER.some((k, order) => test(pageOf(order)) && game.isNew(`p${k}`));
     showPager(page, PAGE_COUNT, hasNew((p) => p < page), hasNew((p) => p > page));
     cards.forEach(({ i, card, btn, requirement, newTag }) => {

@@ -2,8 +2,8 @@ import { breedsFound, catRarity, diamondCat, fishCat, TOTAL_CAT_COMBINATIONS } f
 import { ownsEveryAccessory } from './data/accessories.ts';
 import { BREEDS } from './data/cats.ts';
 import { SUPER_MANAGERS } from './data/superManagers.ts';
-import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
-import { UPGRADES } from './data/upgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import type { IconName } from './data/iconNames.ts';
 import { MUSIC_TRACKS, ownsTrack } from './music.ts';
 import { MAX_ANGELS } from './prestige.ts';
@@ -47,7 +47,7 @@ export const AWARDS: Award[] = [
   { name: 'Galactic Purrfection', icon: 'planet', desc: 'Earn $1 Sp in total', fish: 100, group: 'Earnings', check: (s) => s.lifetime >= 1e24 },
   { name: 'Yarn Universe', icon: 'comet', desc: 'Earn $1 No in total', fish: 125, group: 'Earnings', check: (s) => s.lifetime >= 1e30 },
   { name: 'Speed Demon', icon: 'racecar', desc: 'Own 100 of every business', fish: 75, group: 'Empire', check: (s) => s.biz.every((b) => b.owned >= 100) },
-  { name: 'Upgrade Addict', icon: 'flask', desc: 'Own every upgrade in one life', fish: 125, group: 'Empire', check: (s) => count(s.upgrades) === UPGRADES.length },
+  { name: 'Upgrade Addict', icon: 'flask', desc: 'Own every upgrade in one life', fish: 125, group: 'Empire', check: (s) => UPGRADES.every((u, k) => RETIRED_UPGRADE_NAMES.has(u.name) || s.upgrades[k]) },
   { name: 'Crazy Cat Person', icon: 'catWow', desc: 'Own 16 cats', fish: 75, group: 'Collection', check: (s) => s.cats.length >= 16 },
   { name: 'Full House', icon: 'house', desc: 'Discover every cat', fish: 150, group: 'Collection', check: (s) => new Set(s.cats.map((c) => `${c.breed}:${c.coat}`)).size >= TOTAL_CAT_COMBINATIONS },
   { name: 'Stray Saint', icon: 'catHalo', desc: 'Catch 100 stray cats', fish: 40, group: 'Collection', check: (s) => s.strays >= 100 },
@@ -56,7 +56,7 @@ export const AWARDS: Award[] = [
   { name: 'Old Soul', icon: 'flame', desc: 'Ascend 10 times', fish: 75, group: 'Prestige', check: (s) => s.ascensions >= 10 },
   { name: 'Heavenly Choir', icon: 'note', desc: 'Own 100 Angel Cats', fish: 25, group: 'Prestige', check: (s) => s.angels >= 100 },
   { name: 'Angel Army', icon: 'shield', desc: 'Own all 1,000 Angel Cats', fish: 75, group: 'Prestige', check: (s) => s.angels >= MAX_ANGELS },
-  { name: 'Permanent Resident', icon: 'temple', desc: 'Own every permanent upgrade', fish: 75, group: 'Prestige', check: (s) => PERMANENT_UPGRADES.every((_, k) => s.permanentUpgrades[k]) },
+  { name: 'Permanent Resident', icon: 'temple', desc: 'Own every permanent upgrade', fish: 75, group: 'Prestige', check: (s) => PERMANENT_UPGRADES.every((u, k) => RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) || s.permanentUpgrades[k]) },
   // Early game
   { name: 'Pocket Change', icon: 'coin', desc: 'Earn $100 K in total', fish: 5, group: 'Earnings', check: (s) => s.lifetime >= 1e5 },
   { name: 'Small Business', icon: 'shop', desc: 'Unlock 3 businesses', fish: 5, group: 'Empire', check: (s) => s.biz.filter((b) => b.owned).length >= 3 },
