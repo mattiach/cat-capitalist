@@ -19,13 +19,13 @@ export const Intro = () => (
           textAlign: "center",
         }}
       >
-        <Logo size={200} />
+        <Logo size={250} />
         <Reveal delay={onBeat(2)}>
           <p
             style={{
               color: colors.muted,
               fontFamily: font,
-              fontSize: 40,
+              fontSize: 64,
               margin: 0,
               textWrap: "balance",
             }}
