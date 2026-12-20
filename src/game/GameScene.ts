@@ -15,7 +15,7 @@ import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.
 import { drawWalkingCat } from './art/drawCat.ts';
 import { C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
 import { MusicPlayer } from './music.ts';
-import { readSave, writeSave } from './save.ts';
+import { readSave, writeSave, SAVE_KEY } from './save.ts';
 import { Sfx } from './sfx.ts';
 import { scheduleStray } from './strays.ts';
 import { createHeader } from './ui/header.ts';
@@ -108,12 +108,28 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    // localStorage can be blocked (private mode, third-party-storage blocking in iframes).
+    let saveWarned = false;
+    const warnUnsaved = () => {
+      if (saveWarned) return;
+      saveWarned = true;
+      this.ui.toast('Progress cannot be saved in this browser', 'info', 'paw');
+    };
+    const testStorage = () => {
+      try {
+        localStorage.setItem(SAVE_KEY + '-test', '1');
+        localStorage.removeItem(SAVE_KEY + '-test');
+      } catch {
+        warnUnsaved();
+      }
+    };
     this.time.addEvent({ delay: 5000, loop: true, callback: () => this.save() });
     this.time.addEvent({ delay: 1000, loop: true, callback: () => this.awardTick() });
     scheduleStray(this, Phaser.Math.Between(20000, 40000));
     this.save();
     this.scheduleYarnBonus();
     if (!this.s.homeTourComplete) this.startTour('home');
+    testStorage();
 
     // Phaser pauses in hidden tabs: save on hide, pay out the missed time on return.
     const onUnload = () => this.save();
