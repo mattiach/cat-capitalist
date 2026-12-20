@@ -7,6 +7,7 @@ const phaserBuild = fileURLToPath(new URL('./src/game/phaser-build.js', import.m
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
+  base: './',
   plugins: [react()],
   // Production builds Phaser from its source without what the game doesn't use (see src/game/phaser-build.js).
   // Dev keeps the prebuilt package: Vite serves Phaser's CommonJS sources poorly without a full bundle.
