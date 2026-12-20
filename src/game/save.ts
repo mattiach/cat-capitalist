@@ -1,6 +1,6 @@
 import { load, type State } from '../logic/state.ts';
 
-const SAVE_KEY = 'cat-capitalist-save';
+export const SAVE_KEY = 'cat-capitalist-save';
 
 export function readSave(): State {
   try {
@@ -15,6 +15,7 @@ export function writeSave(s: State) {
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   } catch {
     // storage full or blocked: game keeps running, progress just isn't persisted
+    console.warn('save failed: localStorage is blocked or full');
   }
 }
 
