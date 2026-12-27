@@ -19,6 +19,7 @@ import { collectInvestment, investAll, investorProfit, investorReturn, investors
 import { buy, buyPermanentUpgrade, cost, cycleTime, hire, hireSuper, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT } from './economy.ts';
 import { fmt, fmtCompact, fmtDuration, fmtTime } from './format.ts';
 import { accessoryTipDue, affordableForever, affordableSuper, autoHireFirstManager, dueHints, FREE_MANAGER_LEVEL, HINT_REPEAT, managerTipDue, managerTipTarget, pickHint } from './tips.ts';
+import { noticeText } from './notices.ts';
 import { angelMult, angelsToClaim, ascend, ascendFish, canAscend, lifetimeForAngels, MAX_ANGELS, minAscendClaim } from './prestige.ts';
 import { isVictory } from './victory.ts';
 import { gainDiamonds, load, newState, parseSaveData, restartedState } from './state.ts';
@@ -549,9 +550,22 @@ console.log('investor and rebalance checks ok');
   ok(affordableSuper(supers) === 0 && dueHints(supers, 0).some((hint) => hint.id === 'super'), 'an affordable Super Manager gets a hint');
 }
 
+// merged notifications: names while they fit, then counts, and rewards always add up
+{
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+  ok(noticeText('levelUp', named('A')) === 'A leveled up!', 'one level up names the business');
+  ok(noticeText('levelUp', named('A', 'A', 'A')) === 'A leveled up ×3!', 'the same business again adds a tally');
+  ok(noticeText('upgrade', named('A', 'B')) === 'A and B purchased!', 'two upgrades are both named');
+  ok(noticeText('upgrade', named('A', 'B', 'C')) === '3 upgrades purchased!', 'more upgrades are counted');
+  ok(noticeText('award', [{ name: 'A', amount: 5 }, { name: 'B', amount: 10 }, { name: 'C', amount: 5 }]) === '3 awards  +20 Fish', 'award fish add up');
+  ok(noticeText('fish', [{ name: 'A', amount: 5 }]) === '+5 Golden Fish · A' && noticeText('fish', [{ name: 'A', amount: 5 }, { name: 'A', amount: 5 }]) === '+10 Golden Fish · 2 rewards', 'fish add up');
+  ok(noticeText('diamond', [{ name: 'A', amount: 1 }]) === '+1 Diamond · A!' && noticeText('diamond', [{ name: 'A', amount: 1 }, { name: 'B', amount: 2 }]) === '+3 Diamonds!', 'diamonds add up');
+  console.log('merged notification checks ok');
+}
+
 // play time: kept through ascending and saves, bad values fall back
 {
-  ok(fmtDuration(90061) === '25h 1m' && fmtDuration(59) === '0h 0m', 'durations past a day');
+  ok(fmtDuration(90061) === '01-01-01' && fmtDuration(59) === '00-00-00' && fmtDuration(86399) === '00-23-59' && fmtDuration(123 * 86400) === '123-00-00', 'durations as DD-HH-MM');
   const played = { ...newState(), playSeconds: 1234, startedAt: 1000, lifetime: lifetimeForAngels(10) };
   const after = load(JSON.stringify(ascend(played)));
   ok(after.playSeconds === 1234 && after.startedAt === 1000, 'play time survives ascending and saves');
