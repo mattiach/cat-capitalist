@@ -1,5 +1,5 @@
 import { restartedState } from '../../logic/state.ts';
-import { C, GOLD, MUTED, VIEW_H, VIEW_W } from '../constants.ts';
+import { BLEED, C, GOLD, MUTED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 
 const LOGO = 'victoryLogo';
@@ -17,7 +17,7 @@ export function showVictory(game: GameScene) {
   };
   const cx = VIEW_W / 2;
   ui.within(layer, () => {
-    ui.rect(cx, VIEW_H / 2, VIEW_W, VIEW_H, C.bg, 0).setInteractive();
+    ui.rect(cx, VIEW_H / 2, VIEW_W + BLEED * 2, VIEW_H + BLEED * 2, C.bg, 0).setInteractive();
     ui.txt(cx, 330, 'VICTORY', 120, GOLD, true).setOrigin(0.5);
     ui.txt(cx, 412, 'Every cat found, every upgrade bought. Cat Capitalist is complete!', 22, '#ffffff').setOrigin(0.5);
     ui.txt(cx, 446, 'Start over for a fresh run, or keep playing this one.', 16, MUTED).setOrigin(0.5);
