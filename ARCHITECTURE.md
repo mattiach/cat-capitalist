@@ -60,7 +60,8 @@ src/
    │  ├─ icons.ts            Every named icon: interface, awards, hats, glasses, accessories
    │  ├─ businessIcon.ts     Procedural business icons
    │  ├─ drawCat.ts          Procedural cat portrait (breed, coat, accessories) + face controller
-   │  └─ idleCat.ts          Living portrait: breathing, blinks, cursor tracking, random expressions
+   │  ├─ idleCat.ts          Living portrait: breathing, blinks, cursor tracking, petting, random gestures
+   │  └─ catEffects.ts       Sparkles, fire and rainbow that accessories play around the portrait
    ├─ ui/
    │  ├─ Ui.ts               Widget toolkit: text, boxes, buttons, toasts, modal panels
    │  ├─ skin.ts             Baked textures: soft shadows, light on surfaces, page background
@@ -322,13 +323,15 @@ sequenceDiagram
 
 | Face field | Values |
 | --- | --- |
-| `eyes` | `open`, `half` (sleepy), `closed`, `happy` (^^), `wide` (surprised) |
-| `mouth` | `neutral`, `smile` (ω), `open` (meow), `yawn`, `blep` (tongue out) |
+| `eyes` | `open`, `half` (sleepy), `closed`, `happy` (^^), `wide` (surprised), `wink` |
+| `mouth` | `neutral` (content, corners slightly up), `smile` (ω), `open` (meow), `yawn`, `blep` (tongue out) |
 | `blush` | `true` / `false` |
 | `gazeX`, `gazeY` | Pupil direction, each −1..1 (clamped inside the iris) |
-| `pupil` | Pupil width: 1 = slit, ~2 = round |
+| `pupil` | Pupil width: 1 = slit, ~2 = round; 1.45 at rest |
+| `lid` | How far the eyelids are raised, 0..1, so blinks close smoothly |
+| `jaw` | How far an open or yawning mouth is open, 0..1 |
 
-`drawCat()` is the static version (default face) used everywhere except the sidebar.
+`RESTING_FACE` is the face every cat starts from and returns to. `drawCat()` is the static version, always at rest, used wherever a cat isn't a living portrait (the sidebar and the Profile).
 
 **Every icon is code, with no emoji or image files.** `art/icons.ts` holds one drawing per name, in unit coordinates so it scales from a 7 px price tag to the big Cat Heaven portrait; `art/businessIcon.ts` does the same for businesses by index (add a new business's drawing to `DRAW_BUSINESS`). Rules and data refer to icons by name (`IconName` in `logic/data/iconNames.ts`), and the compiler fails if a name has no drawing. Glasses use the cat's own scale with (0, 0) between the eyes, and eyes at x = ±0.36. Stray cats are whole walking cats from `drawWalkingCat`, and the Cat Heaven portrait is a real cat with wings and a halo from `drawAngelCat`.
 
@@ -336,24 +339,34 @@ sequenceDiagram
 
 The favorite cat in the sidebar uses `art/idleCat.ts`, so it feels alive without an obvious loop:
 
-- **Always:** soft breathing, plus blinks at random intervals (1.8–6 s), sometimes twice.
-- **After a random pause (1.5–5 s)** it does one random gesture, then waits again:
+- **Always:** soft breathing, a slow sway, blinks at random intervals (1.8–5.5 s, sometimes twice) and an ear flick now and then. The face slides a little toward whatever the cat looks at, so the head seems to turn, and a shadow follows it.
+- **Hovering the head pets it:** happy eyes and hearts for as long as the pointer stays, up to a few seconds. If a gesture is playing, petting starts right after it. Clicking still opens the Cat Lounge.
+- **After a random pause (1.4–3.8 s)** it does one random gesture, never the same one twice in a row (except watching the cursor), then waits again:
 
 | Gesture | What happens |
 | --- | --- |
 | Watch the cursor *(twice as likely)* | Pupils widen a little and follow the mouse pointer for a few seconds, sometimes with a head tilt |
 | Head tilt / glance aside / curious double tilt | The head moves and holds; the eyes lead the glance |
-| Purr | Happy eyes, ω smile, blush, floating 💕 |
-| Yawn | Eyes shut, mouth wide open, head stretches |
-| Meow | Open mouth, floating "mew!" |
-| Doze off | Eyes droop, then close, floating 💤, then it wakes up wide-eyed |
+| Wave | A paw comes out from behind the head, on the side where nothing is held, with a "hi!" bubble |
+| Wash | Licks a paw, then rubs its cheek with it |
+| Butterfly | One flies around, lands on the nose and leaves; the eyes follow it |
+| Groove | Bobs side to side, floating notes |
+| Sneeze / giggle / wink / sniff / stretch / head shake | Short ones, some with a speech bubble |
+| Purr | Happy eyes, ω smile, blush, floating hearts |
+| Yawn | Eyes shut, the mouth opens wide, ears back |
+| Meow | Open mouth, a speech bubble |
+| Doze off | Eyes droop, then close, the head sinks and breathing slows, floating Zs, then it wakes up wide-eyed |
 | Blep | Tongue stays out for a few seconds |
-| Surprise | Wide round eyes, a small hop, floating ❗ |
+| Surprise | Wide round eyes, a hop, floating exclamation mark |
 | Slow blink / just sit | Quiet moments so the gestures don't feel busy |
 
+- **Accessory effects:** owning an accessory with an `effect` plays sparkles, fire or a rainbow around the sidebar cat (`art/catEffects.ts`), first after 3–6 s and then every 9–16 s. Effects run on their own clock, over any gesture.
+- **Adding a gesture:** one row in `gestures`: how likely it is, what it does (call `done` when finished; the face, ears and gaze reset by themselves), and whether it also suits reduced motion.
+- **Reduced motion:** with the system setting on, the cat keeps its expressions, blinks and gaze, and effects only fade in and out.
+- **Afterglow:** a smile lasts about a second longer than the gesture that caused it, so the cat never turns serious at once.
 - **Randomized:** angles, durations and pauses change on every run, so no two gestures look the same.
 - **Neck pivot:** tilts rotate around the neck, not the middle of the face.
-- **Cleanup:** the per-frame gaze update, timers and tweens all stop when the portrait is destroyed.
+- **Cleanup:** the per-frame update, timers and tweens all stop when the portrait is destroyed. Use `animate` and `later` inside `idleCat.ts`, never the scene's own tweens and timers.
 
 ### State and persistence
 
