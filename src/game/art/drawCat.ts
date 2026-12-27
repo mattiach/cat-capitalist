@@ -31,7 +31,7 @@ const SPOTS_WORN: Record<NonNullable<Accessory['placement']>, Spot> = {
 /** Drawings made at the head's own size get thinner strokes, to match the hats and props drawn smaller. */
 const WRAP_LINE = 0.62;
 
-export type Eyes = 'open' | 'half' | 'closed' | 'happy' | 'wide';
+export type Eyes = 'open' | 'half' | 'closed' | 'happy' | 'wide' | 'wink';
 export type Mouth = 'neutral' | 'smile' | 'open' | 'yawn' | 'blep';
 export type FaceState = {
   eyes: Eyes;
@@ -42,8 +42,31 @@ export type FaceState = {
   gazeY: number;
   /** Pupil width: 1 = slit, ~2 = round. */
   pupil: number;
+  /** How far the eyelids are raised, 0..1. Only matters while the eyes are drawn open. */
+  lid: number;
+  /** How far an open or yawning mouth is open, 0..1. */
+  jaw: number;
 };
+/** The face every cat has when nothing is going on: content, with pupils round enough not to stare. */
+export const RESTING_FACE: Readonly<FaceState> = { eyes: 'open', mouth: 'neutral', blush: false, gazeX: 0, gazeY: 0, pupil: 1.45, lid: 1, jaw: 1 };
 export type Face = { state: FaceState; set: (changes: Partial<FaceState>) => void };
+
+/** A built cat: its parts stay reachable so a living portrait can move them, while static ones ignore them. */
+export type BuiltCat = {
+  container: Phaser.GameObjects.Container;
+  face: Face;
+  /** Left and right ear, each pivoting on its base. */
+  ears: Phaser.GameObjects.Graphics[];
+  /** The lowest part of the head itself: anything placed below it is hidden by the head but not by wings. */
+  base: Phaser.GameObjects.Graphics;
+  /** Slides the face across the head, each axis -1..1, so the cat seems to turn toward something. */
+  turn: (x: number, y: number) => void;
+};
+
+const furColors = (cat: Cat) => {
+  const fur = BREEDS[cat.breed].hairless ? mix(COATS[cat.coat].color, 0xf0b8a8, 0.55) : COATS[cat.coat].color;
+  return { fur, dark: shade(fur, luma(fur) > 0.8 ? 0.72 : 0.62) };
+};
 
 /** Half of the walking cat's outline, in pixels. The head's outline uses it too, so both read as one line. */
 const WALK_OUTLINE = 1.2;
@@ -106,8 +129,7 @@ const jointBetween = ([ax, ay]: Point, [bx, by]: Point, length: number, bend: nu
  */
 export function drawWalkingCat(scene: Phaser.Scene, x: number, y: number, cat: Cat) {
   const breed = BREEDS[cat.breed];
-  const fur = breed.hairless ? mix(COATS[cat.coat].color, 0xf0b8a8, 0.55) : COATS[cat.coat].color;
-  const dark = shade(fur, luma(fur) > 0.8 ? 0.72 : 0.62);
+  const { fur, dark } = furColors(cat);
   const edge = shade(fur, 0.58);
   const farFur = shade(fur, 0.8);
   const girth = (1 + ((breed.wide ?? 1) - 1) * 0.8) * (breed.fluffy ? 1.1 : 1);
@@ -269,27 +291,58 @@ export function drawAngelCat(scene: Phaser.Scene, x: number, y: number, r: numbe
 /** Static cat portrait of radius r centered at (x, y). */
 export const drawCat = (scene: Phaser.Scene, x: number, y: number, r: number, cat: Cat) => buildCat(scene, x, y, r, cat).container;
 
+/** A front leg of a cat with head radius r, reaching up from its shoulder at (0, 0). `palm` shows the toe beans. */
+export function drawPaw(scene: Phaser.Scene, r: number, cat: Cat, palm: boolean) {
+  const colors = furColors(cat);
+  const fur = BREEDS[cat.breed].pattern === 'points' ? colors.dark : colors.fur;
+  const edge = shade(fur, 0.58);
+  const g = scene.add.graphics();
+  const p = pen(g, r);
+  const toes: Point[] = [[-0.17, -1.12], [0, -1.18], [0.17, -1.12]];
+  // The whole outline first, then every fill, so the parts read as one shape.
+  for (const [color, grow] of [[edge, 0.035], [fur, 0]]) {
+    g.fillStyle(color).fillRoundedRect((-0.17 - grow) * r, (-0.95 - grow) * r, (0.34 + grow * 2) * r, (1 + grow * 2) * r, (0.17 + grow) * r);
+    g.fillEllipse(0, -0.95 * r, (0.56 + grow * 2) * r, (0.46 + grow * 2) * r, 24);
+    for (const [tx, ty] of toes) g.fillCircle(tx * r, ty * r, (0.12 + grow) * r);
+  }
+  p.glow(-0.05, -1.02, 0.4, 0.3, 0xffffff, 0.22);
+  if (palm) {
+    p.ellipse(0, -0.9, 0.26, 0.2, 0xff9db0);
+    for (const [tx, ty] of toes) p.ellipse(tx, ty + 0.01, 0.1, 0.12, 0xff9db0);
+  } else {
+    for (const tx of [-0.085, 0.085]) p.line(tx, -1.17, tx, -1.05, edge, 0.5, 0.8);
+  }
+  return g;
+}
+
 /**
  * Draws a cat face (breed = shape & pattern, coat = color) and returns a `face` controller
  * that redraws eyes, mouth and blush for expressions.
  * `outline` swaps the portrait's soft rim for one solid line that many pixels wide, for a head joined to a drawn body.
  */
-export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, cat: Cat, outline?: number): { container: Phaser.GameObjects.Container; face: Face } {
+export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, cat: Cat, outline?: number): BuiltCat {
   const breed = BREEDS[cat.breed];
-  const fur = breed.hairless ? mix(COATS[cat.coat].color, 0xf0b8a8, 0.55) : COATS[cat.coat].color;
-  const dark = shade(fur, luma(fur) > 0.8 ? 0.72 : 0.62);
+  const { fur, dark } = furColors(cat);
   const light = mix(fur, 0xffffff, 0.55);
   const wide = breed.wide ?? 1;
-  const g = scene.add.graphics();
-  const p = pen(g, r);
   const line = Math.max(1.25, r * 0.035);
+  // Fluff, ears, skull and markings are separate drawings, so a living portrait can move them on their own.
+  const fluff = scene.add.graphics();
+  const skull = scene.add.graphics();
+  const ears: Phaser.GameObjects.Graphics[] = [];
+  /** `draw` gets a pen plus a converter from head coordinates to the ear's own, which start at its base. */
+  const addEar = (baseX: number, baseY: number, draw: (p: ReturnType<typeof pen>, at: (px: number, py: number) => Point) => void) => {
+    const ear = scene.add.graphics({ x: baseX * r, y: baseY * r });
+    draw(pen(ear, r), (px, py) => [px - baseX, py - baseY]);
+    ears.push(ear);
+  };
 
   if (breed.fluffy) {
-    g.fillStyle(shade(fur, 0.84));
+    fluff.fillStyle(shade(fur, 0.84));
     for (let k = 0; k < 22; k++) {
       const a = (k / 22) * Math.PI * 2;
       const puff = r * (k % 3 === 0 ? 0.2 : 0.16);
-      g.fillCircle(Math.cos(a) * r * 0.94, Math.sin(a) * r * 0.82 + r * 0.1, puff);
+      fluff.fillCircle(Math.cos(a) * r * 0.94, Math.sin(a) * r * 0.82 + r * 0.1, puff);
     }
   }
 
@@ -297,31 +350,39 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     const [ax, ay, bx, by, tx, ty] = EARS[breed.ears];
     for (const side of [-1, 1]) {
       const X = (v: number) => v * side * wide;
-      p.poly([[X(ax), ay], [X(bx), by], [X(tx), ty]], breed.pattern === 'points' ? dark : fur, dark);
       // inner ear: same triangle shrunk toward its center, fading into the fur
       const mx = (ax + bx + tx) / 3;
       const my = (ay + by + ty) / 3;
       const s = (v: number, m: number) => m + (v - m) * 0.55;
-      p.poly([[X(s(ax, mx)), s(ay, my)], [X(s(bx, mx)), s(by, my)], [X(s(tx, mx)), s(ty, my)]], 0xffb3c1);
+      addEar(X((ax + bx) / 2), (ay + by) / 2, (p, at) => {
+        p.poly([at(X(ax), ay), at(X(bx), by), at(X(tx), ty)], breed.pattern === 'points' ? dark : fur, dark);
+        p.poly([at(X(s(ax, mx)), s(ay, my)), at(X(s(bx, mx)), s(by, my)), at(X(s(tx, mx)), s(ty, my))], 0xffb3c1);
+      });
     }
   }
 
   // A soft shadow rim keeps the head readable against similarly colored backgrounds.
   if (outline === undefined) {
-    g.fillStyle(shade(fur, 0.58), 0.28).fillEllipse(0, 0, r * 2 * wide + line * 4, r * 1.8 + line * 4);
-    g.fillStyle(shade(fur, 0.58), 0.7).fillEllipse(0, 0, r * 2 * wide + line * 1.6, r * 1.8 + line * 1.6);
+    skull.fillStyle(shade(fur, 0.58), 0.28).fillEllipse(0, 0, r * 2 * wide + line * 4, r * 1.8 + line * 4);
+    skull.fillStyle(shade(fur, 0.58), 0.7).fillEllipse(0, 0, r * 2 * wide + line * 1.6, r * 1.8 + line * 1.6);
   } else {
-    g.fillStyle(shade(fur, 0.58)).fillEllipse(0, 0, r * 2 * wide + outline * 2, r * 1.8 + outline * 2);
+    skull.fillStyle(shade(fur, 0.58)).fillEllipse(0, 0, r * 2 * wide + outline * 2, r * 1.8 + outline * 2);
   }
-  g.fillStyle(fur).fillEllipse(0, 0, r * 2 * wide, r * 1.8);
+  skull.fillStyle(fur).fillEllipse(0, 0, r * 2 * wide, r * 1.8);
   // Soft light from above and shade underneath give the head some roundness.
-  p.glow(-0.06, -0.42, 1.3 * wide, 0.74, 0xffffff, breed.hairless ? 0.26 : 0.2);
-  p.glow(0, 0.56, 1.5 * wide, 0.62, shade(fur, 0.62), 0.3);
+  const sp = pen(skull, r);
+  sp.glow(-0.06, -0.42, 1.3 * wide, 0.74, 0xffffff, breed.hairless ? 0.26 : 0.2);
+  sp.glow(0, 0.56, 1.5 * wide, 0.62, shade(fur, 0.62), 0.3);
 
   if (breed.ears === 'folded') {
-    for (const side of [-1, 1]) p.poly([[side * 0.28, -0.9], [side * 0.85, -0.72], [side * 0.62, -0.5]], shade(fur, 0.8), shade(fur, 0.62));
+    for (const side of [-1, 1]) {
+      addEar(side * 0.56, -0.8, (p, at) => p.poly([at(side * 0.28, -0.9), at(side * 0.85, -0.72), at(side * 0.62, -0.5)], shade(fur, 0.8), shade(fur, 0.62)));
+    }
   }
 
+  // Everything from here to the whiskers belongs to the face, and slides across the skull with it.
+  const g = scene.add.graphics();
+  const p = pen(g, r);
   g.fillStyle(dark);
   if (breed.pattern === 'tabby') {
     for (const dx of [-0.22, 0, 0.22]) {
@@ -381,35 +442,40 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
   const mouth = scene.add.graphics();
   const around = breed.pattern === 'points' ? dark : fur; // what surrounds the eyes
   const lid = luma(around) > 0.35 ? shade(around, 0.45) : 0x120e16;
-  const state: FaceState = { eyes: 'open', mouth: 'neutral', blush: false, gazeX: 0, gazeY: 0, pupil: 1 };
+  const state: FaceState = { ...RESTING_FACE };
 
   const drawEyes = () => {
     eyes.clear().lineStyle(Math.max(1.5, r * 0.05), lid);
     for (const side of [-1, 1]) {
       const ex = side * 0.36 * r;
       const ey = EYE_LINE * r;
-      if (state.eyes === 'closed') {
+      const shut = state.eyes !== 'happy' && state.lid < 0.12;
+      if (state.eyes === 'closed' || shut) {
         eyes.beginPath().arc(ex, ey - 0.12 * r, 0.16 * r, rad(35), rad(145)).strokePath(); // relaxed ‿
         continue;
       }
-      if (state.eyes === 'happy') {
+      if (state.eyes === 'happy' || (state.eyes === 'wink' && side > 0)) {
         eyes.beginPath().arc(ex, ey + 0.1 * r, 0.14 * r, rad(215), rad(325)).strokePath(); // smiling ^
         continue;
       }
       const big = state.eyes === 'wide';
       const half = state.eyes === 'half';
       const w = (big ? 0.36 : 0.3) * r;
-      const h = (half ? 0.16 : big ? 0.4 : 0.34) * r;
+      const h = (half ? 0.16 : big ? 0.4 : 0.34) * r * state.lid;
       const cy = half ? ey + 0.07 * r : ey;
       const pw = Math.min(w * 0.85, 0.1 * r * state.pupil);
-      const ph = h * (state.pupil > 1.5 ? 0.62 : 0.82);
+      const ph = h * (0.82 - 0.2 * Phaser.Math.Clamp((state.pupil - 1.3) / 0.5, 0, 1)); // rounder as it widens
       const px = ex + state.gazeX * (w - pw) * 0.5;
       const py = cy + state.gazeY * (h - ph) * 0.5;
       eyes.fillStyle(lid).fillEllipse(ex, cy, w + line * 1.4, h + line * 1.4);
       eyes.fillStyle(breed.eyes).fillEllipse(ex, cy, w, h);
+      // Light gathers in the lower half of the iris, which makes it look like glass instead of a flat disc.
+      if (r >= 24) eyes.fillStyle(mix(breed.eyes, 0xffffff, 0.6), 0.5).fillEllipse(ex, cy + h * 0.2, w * 0.72, h * 0.5);
       eyes.fillStyle(0x111111).fillEllipse(px, py, pw, ph);
-      eyes.fillStyle(0xffffff).fillCircle(px + 0.06 * r, py - (half ? 0.02 : 0.08) * r, 0.055 * r * (big ? 1.3 : 1));
-      eyes.fillStyle(0xffffff, 0.8).fillCircle(px - 0.045 * r, py + 0.055 * r, 0.022 * r);
+      if (state.lid > 0.5) {
+        eyes.fillStyle(0xffffff).fillCircle(px + 0.06 * r, py - (half ? 0.02 : 0.08) * r, 0.055 * r * (big ? 1.3 : 1));
+        eyes.fillStyle(0xffffff, 0.8).fillCircle(px - 0.045 * r, py + 0.055 * r, 0.022 * r);
+      }
       if (half) eyes.lineBetween(ex - w / 2, cy - h / 2, ex + w / 2, cy - h / 2); // droopy lid
       if (big) eyes.lineStyle(line, lid, 0.85).lineBetween(ex - w * 0.46, cy - h * 0.62, ex + w * 0.42, cy - h * 0.72);
     }
@@ -420,8 +486,15 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     mouth.clear();
     if (m === 'open' || m === 'yawn') {
       const big = m === 'yawn';
-      mouth.fillStyle(0x3a1f2b).fillEllipse(0, (big ? 0.5 : 0.43) * r, (big ? 0.26 : 0.14) * r, (big ? 0.3 : 0.14) * r);
-      mouth.fillStyle(0xff8fa3).fillEllipse(0, (big ? 0.59 : 0.47) * r, (big ? 0.16 : 0.08) * r, (big ? 0.1 : 0.05) * r);
+      // The upper lip stays put and the jaw drops from it.
+      const top = (big ? 0.35 : 0.36) * r;
+      const h = (big ? 0.3 : 0.14) * r * state.jaw;
+      mouth.fillStyle(0x3a1f2b).fillEllipse(0, top + h / 2, (big ? 0.26 : 0.14) * r, h);
+      mouth.fillStyle(0xff8fa3).fillEllipse(0, top + h * 0.8, (big ? 0.16 : 0.08) * r, h * 0.34);
+      if (big && state.jaw > 0.5) {
+        mouth.fillStyle(0xffffff);
+        for (const side of [-1, 1]) mouth.fillTriangle(side * 0.035 * r, top + 0.02 * r, side * 0.085 * r, top + 0.035 * r, side * 0.058 * r, top + 0.09 * r);
+      }
       return;
     }
     mouth.lineStyle(line, 0x3a2a3a, 0.8);
@@ -429,7 +502,9 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
       for (const side of [-1, 1]) mouth.beginPath().arc(side * 0.07 * r, 0.33 * r, 0.07 * r, rad(0), rad(180)).strokePath(); // ω
       return;
     }
-    mouth.lineBetween(0, 0.32 * r, -0.1 * r, 0.44 * r).lineBetween(0, 0.32 * r, 0.1 * r, 0.44 * r);
+    // At rest the corners turn up a little: pointing down, they made every cat look cross.
+    mouth.lineBetween(0, 0.32 * r, 0, 0.38 * r);
+    for (const side of [-1, 1]) mouth.beginPath().arc(side * 0.085 * r, 0.36 * r, 0.087 * r, rad(side > 0 ? 5 : 15), rad(side > 0 ? 165 : 175)).strokePath();
     if (m === 'blep') mouth.fillStyle(0xff6f91).fillRoundedRect(-0.07 * r, 0.37 * r, 0.14 * r, 0.18 * r, 0.06 * r);
   };
 
@@ -438,7 +513,7 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     set(changes) {
       Object.assign(state, changes);
       drawEyes();
-      if (changes.mouth) drawMouth();
+      if (changes.mouth !== undefined || changes.jaw !== undefined) drawMouth();
       blush.setVisible(state.blush);
     },
   };
@@ -457,9 +532,9 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     if (fit?.shadow !== false && (spot.layer === 'hat' || spot.grounded)) {
       // A soft contact shadow: under a hat's brim on the fur, or on the floor under something standing by the cat.
       const shadow = scene.add.graphics();
-      const sp = pen(shadow, r);
-      if (spot.layer === 'hat') sp.glow(px / r, (py + size * 0.56) / r, (size * 1.9) / r, (size * 0.5) / r, 0x1c1229, 0.3, 4);
-      else sp.glow(px / r, (py + size * 0.86) / r, (size * 1.9) / r, (size * 0.44) / r, 0x000000, 0.34, 4);
+      const soft = pen(shadow, r);
+      if (spot.layer === 'hat') soft.glow(px / r, (py + size * 0.56) / r, (size * 1.9) / r, (size * 0.5) / r, 0x1c1229, 0.3, 4);
+      else soft.glow(px / r, (py + size * 0.86) / r, (size * 1.9) / r, (size * 0.44) / r, 0x000000, 0.34, 4);
       layers[spot.layer].push(shadow);
     }
     const drawn = scene.add.graphics();
@@ -477,9 +552,18 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     paintIcon(worn, r, ACCESSORIES[cat.face].icon);
     layers.glasses.push(worn);
   }
-  const parts: Phaser.GameObjects.GameObject[] = [...layers.back, g, blush, eyes, mouth];
+  const head = breed.ears === 'folded' ? [fluff, skull, ...ears] : [fluff, ...ears, skull];
+  const parts: Phaser.GameObjects.GameObject[] = [...layers.back, ...head, g, blush, eyes, mouth];
   if (COATS[cat.coat].rarity === 3) parts.push(drawIcon(scene, 0.95 * r, -0.85 * r, 0.26 * r, 'sparkle'));
   // Helmets and hair sit under the glasses; hats rest on top; whatever is held or stands by the cat comes last.
   parts.push(...layers.collar, ...layers.wrap, ...layers.glasses, ...layers.hat, ...layers.prop);
-  return { container: scene.add.container(x, y, parts), face };
+
+  const glasses = layers.glasses as Phaser.GameObjects.Graphics[];
+  const sliding = [g, blush, eyes, mouth, ...glasses].map((part) => ({ part, x: part.x, y: part.y }));
+  const earRest = ears.map((ear) => ear.x);
+  const turn = (tx: number, ty: number) => {
+    sliding.forEach(({ part, x: restX, y: restY }) => part.setPosition(restX + tx * 0.06 * r, restY + ty * 0.04 * r));
+    ears.forEach((ear, k) => { ear.x = earRest[k] - tx * 0.02 * r; }); // farther back, so they go the other way
+  };
+  return { container: scene.add.container(x, y, parts), face, ears, base: fluff, turn };
 }
