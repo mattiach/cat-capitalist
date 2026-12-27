@@ -315,6 +315,22 @@ export function drawPaw(scene: Phaser.Scene, r: number, cat: Cat, palm: boolean)
   return g;
 }
 
+/** A front paw hanging over an edge, seen from outside. (0, 0) is on the edge, and the toes point down. */
+export function drawGrip(scene: Phaser.Scene, r: number, cat: Cat) {
+  const colors = furColors(cat);
+  const fur = BREEDS[cat.breed].pattern === 'points' ? colors.dark : colors.fur;
+  const edge = shade(fur, 0.58);
+  const g = scene.add.graphics();
+  const p = pen(g, r);
+  for (const [color, grow] of [[edge, 0.03], [fur, 0]]) {
+    g.fillStyle(color).fillRoundedRect((-0.2 - grow) * r, (-0.13 - grow) * r, (0.4 + grow * 2) * r, (0.36 + grow * 2) * r, (0.17 + grow) * r);
+    for (const tx of [-0.13, 0, 0.13]) g.fillCircle(tx * r, 0.2 * r, (0.095 + grow) * r);
+  }
+  p.glow(-0.03, -0.02, 0.3, 0.18, 0xffffff, 0.22);
+  for (const tx of [-0.066, 0.066]) p.line(tx, 0.16, tx, 0.26, edge, 0.5, 0.8);
+  return g;
+}
+
 /**
  * Draws a cat face (breed = shape & pattern, coat = color) and returns a `face` controller
  * that redraws eyes, mouth and blush for expressions.
