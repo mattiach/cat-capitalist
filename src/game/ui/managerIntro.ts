@@ -42,7 +42,7 @@ export function showSuperManagerIntro(game: GameScene, i: number) {
   const hire = SUPER_MANAGERS[i];
   const top = VIEW_H / 2 - H / 2;
   ui.openPanel(hire.name, `${hire.personality} · ${BUSINESSES[i].name} profits x${SUPER_MULT} forever`, H, () => {
-    ui.rect(VIEW_W / 2, top + 172, 140, 140, C.dark, 70);
+    ui.disc(VIEW_W / 2, top + 172, 70);
     ui.own(drawCat(game, VIEW_W / 2, top + 176, 54, SUPER_LOOKS[i]));
     ui.txt(VIEW_W / 2, top + 296, `“${hire.intro}”`, 18, GOLD).setOrigin(0.5).setAlign('center').setWordWrapWidth(660);
     ui.txt(VIEW_W / 2, top + 362, `Hiring bonus: ${superRewardText(hire.reward)}`, 18, '#ffffff', true).setOrigin(0.5);
@@ -57,7 +57,7 @@ export function showManagerIntro(game: GameScene, i: number) {
   const biz = BUSINESSES[i];
   const top = VIEW_H / 2 - H / 2;
   ui.openPanel(biz.manager, `${biz.personality} · now runs the ${biz.name}`, H, () => {
-    ui.rect(VIEW_W / 2, top + 182, 150, 150, C.dark, 75);
+    ui.disc(VIEW_W / 2, top + 182, 75);
     ui.own(drawCat(game, VIEW_W / 2, top + 186, 58, MANAGER_LOOKS[i]));
     ui.txt(VIEW_W / 2, top + 322, `“${biz.intro}”`, 18, GOLD).setOrigin(0.5).setAlign('center').setWordWrapWidth(660);
     ui.button(VIEW_W / 2, top + 418, 240, 50, 'Welcome aboard!', C.green, () => ui.closePanel());

@@ -39,18 +39,17 @@ export function superManagersView(game: GameScene) {
         return showSuperManagerIntro(game, i);
       }
       ui.floatText(x + 420, y + 20, game.s.biz[i].owned ? 'Not enough money!' : 'Unlock it first!', RED);
-    }, 15);
+    }, 14);
     return { btn, newTag: ui.newTag(x + 26, y + 16) };
   });
 
   return () => buttons.forEach(({ btn, newTag }, i) => {
     newTag.setVisible(game.isNew(i));
-    const hired = Boolean(game.s.superManagers[i]);
+    if (game.s.superManagers[i]) return btn.setOwned('Hired');
     const unlocked = game.s.biz[i].owned > 0;
     const price = SUPER_MANAGERS[i].cost;
-    if (hired) btn.setLabel('Hired', 'check');
-    else btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
-    btn.setDisabled(hired || !unlocked);
-    btn.setColor(hired ? C.purchased : !unlocked ? C.unavailable : game.s.money >= price ? C.green : C.grey);
+    btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
+    btn.setDisabled(!unlocked);
+    btn.setColor(unlocked && game.s.money >= price ? C.green : C.unavailable);
   });
 }
