@@ -313,6 +313,59 @@ export class Ui {
     };
   }
 
+  /**
+   * Changes the page of a paginated list. The old page slips away while the new one is dealt in from the side the
+   * player is heading to (`dir`), one column after the other. `draw` empties `layer` and fills it again; `column` is
+   * the distance between two columns of the new page.
+   */
+  turnPage(layer: Phaser.GameObjects.Container, dir: 1 | -1, column: number, draw: () => void) {
+    const { tweens } = this.scene;
+    tweens.killTweensOf(layer.list);
+    if (this.reduceMotion) {
+      draw();
+      layer.setAlpha(0);
+      tweens.killTweensOf(layer);
+      tweens.add({ targets: layer, alpha: 1, duration: 140 });
+      return;
+    }
+    // The old page moves to a layer of its own, where it can't be clicked. Turning quickly drops it at once.
+    const parent = layer.parentContainer;
+    const leaving = this.scene.add.container(0, 0).setName('leavingPage');
+    const stale = parent.getByName('leavingPage');
+    if (stale) tweens.killTweensOf(stale);
+    stale?.destroy();
+    parent.addAt(leaving, parent.getIndex(layer));
+    const retire = (object: Phaser.GameObjects.GameObject) => {
+      if (object.input) object.disableInteractive();
+      if (object instanceof Phaser.GameObjects.Container) object.list.forEach(retire);
+    };
+    leaving.add([...layer.list]);
+    leaving.list.forEach(retire);
+    tweens.add({ targets: leaving, x: -dir * 28, alpha: 0, duration: 130, ease: 'Quad.In', onComplete: () => leaving.destroy() });
+
+    draw();
+    const columns: Phaser.GameObjects.Container[] = [];
+    for (const object of [...layer.list] as Phaser.GameObjects.Container[]) {
+      const k = Math.max(0, Math.floor((object.x - CX) / column));
+      columns[k] ??= this.scene.add.container(0, 0);
+      columns[k].add(object);
+    }
+    const filled = columns.filter(Boolean);
+    layer.add(filled);
+    this.dealIn(filled, dir, 70);
+  }
+
+  /** Brings columns in from the side `dir` points to, the nearest first; their place is x = 0. */
+  dealIn(columns: Phaser.GameObjects.Container[], dir: 1 | -1, delay = 0) {
+    if (this.reduceMotion) return;
+    this.scene.tweens.killTweensOf(columns);
+    const step = 135 / columns.length;
+    (dir > 0 ? columns : columns.toReversed()).forEach((group, k) => {
+      group.setAlpha(0).setX(dir * 44);
+      this.scene.tweens.add({ targets: group, x: 0, alpha: 1, delay: delay + k * step, duration: 300, ease: 'Quart.Out' });
+    });
+  }
+
   /** Named icon, added to the current container. */
   icon(x: number, y: number, r: number, name: IconName) {
     return this.own(drawIcon(this.scene, x, y, r, name));

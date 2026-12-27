@@ -117,7 +117,7 @@ export function musicView(game: GameScene) {
     });
   };
   const showPager = pageCount > 1
-    ? ui.pager(CX + 1048 - PAGER_GAP - 45, top + 118, PAGER_GAP, (dir) => { page = Math.min(pageCount - 1, Math.max(0, page + dir)); drawPage(); })
+    ? ui.pager(CX + 1048 - PAGER_GAP - 45, top + 118, PAGER_GAP, (dir) => { page = Math.min(pageCount - 1, Math.max(0, page + dir)); ui.turnPage(pageLayer, dir, 532, drawPage); })
     : undefined;
 
   drawPage();

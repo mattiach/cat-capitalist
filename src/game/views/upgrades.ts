@@ -80,7 +80,7 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
 
   const showPager = list.length ? ui.pager(PAGER_X, PAGER_Y, PAGER_GAP, (dir) => {
     page = Math.min(pageCount - 1, Math.max(0, page + dir));
-    drawPage();
+    ui.turnPage(pageLayer, dir, ROW_W + 16, drawPage);
   }) : undefined;
   drawPage();
   // Only the page on screen, cheapest first, so the player sees everything they pay for.

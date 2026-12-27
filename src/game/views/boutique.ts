@@ -106,7 +106,7 @@ export function boutiqueView(game: GameScene) {
 
   const showPager = ui.pager(PAGER_X, PAGER_Y, PAGER_GAP, (dir) => {
     page = Math.min(pageCount() - 1, Math.max(0, page + dir));
-    drawPage();
+    ui.turnPage(pageLayer, dir, 264, drawPage);
     refresh();
   });
   // Only the page on screen, and never with Diamonds: those stay a deliberate choice.
