@@ -54,6 +54,19 @@ export function sheen(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return scene.add.nineslice(x, y, key, undefined, w * SHEEN_SCALE, h * SHEEN_SCALE, slice, slice, slice, slice).setScale(1 / SHEEN_SCALE).setAlpha(alpha);
 }
 
+/** A pool of light, w x h around (x, y), fading out smoothly to its edge. Tint it to color the light. */
+export function spotlight(scene: Phaser.Scene, x: number, y: number, w: number, h: number) {
+  const size = 256;
+  const key = bake(scene, 'spotlight', size, size, (ctx) => {
+    const light = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    // Eased by hand: a straight fade shows a hard spot in the middle and a visible rim.
+    for (let k = 0; k <= 8; k++) light.addColorStop(k / 8, `rgba(255,255,255,${(Math.cos((k / 8) * Math.PI) + 1) / 2})`);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, size, size);
+  });
+  return scene.add.image(x, y, key).setDisplaySize(w, h);
+}
+
 /** The page behind everything: night purple, a little lighter where the content starts, with fine noise against banding. */
 export function backdrop(scene: Phaser.Scene) {
   const w = VIEW_W / 2;
