@@ -49,7 +49,8 @@ export function catShopView(game: GameScene) {
   ui.txt(SIDE_X + 24, rarityTop + 18, 'Found by rarity', 20, '#ffffff', true);
   const rarities = RARITIES.map((rarity, r) => {
     const y = rarityTop + 66 + r * 54;
-    ui.txt(SIDE_X + 24, y, rarity.name, 15, hex(rarity.color), true);
+    const name = ui.txt(SIDE_X + 24, y, rarity.name, 15, hex(rarity.color), true);
+    ui.txt(SIDE_X + 24 + name.width + 10, y, `${rarity.weight}% chance`, 15, MUTED);
     const count = ui.txt(SIDE_X + SIDE_W - 24, y, '', 15, MUTED, true).setOrigin(1, 0);
     return { count, setBar: ui.bar(SIDE_X + 24, y + 26, SIDE_W - 48, 8, rarity.color) };
   });

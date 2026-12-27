@@ -331,6 +331,23 @@ export function drawGrip(scene: Phaser.Scene, r: number, cat: Cat) {
   return g;
 }
 
+/** The outline of a breed's head in one flat color, for a cat still to be found: only its shape gives it away. */
+export function drawSilhouette(scene: Phaser.Scene, x: number, y: number, r: number, breedIndex: number, color: number) {
+  const { ears, wide = 1, fluffy } = BREEDS[breedIndex];
+  const g = scene.add.graphics();
+  const p = pen(g, r);
+  if (fluffy) for (let k = 0; k < 22; k++) {
+    const a = (k / 22) * Math.PI * 2;
+    p.circle(Math.cos(a) * 0.94, Math.sin(a) * 0.82 + 0.1, k % 3 ? 0.16 : 0.2, color);
+  }
+  if (ears !== 'folded') {
+    const [ax, ay, bx, by, tx, ty] = EARS[ears];
+    for (const side of [-1, 1]) p.poly([[ax * side * wide, ay], [bx * side * wide, by], [tx * side * wide, ty]], color);
+  }
+  p.ellipse(0, 0, 2 * wide, 1.8, color);
+  return scene.add.container(x, y, [g]);
+}
+
 /**
  * Draws a cat face (breed = shape & pattern, coat = color) and returns a `face` controller
  * that redraws eyes, mouth and blush for expressions.

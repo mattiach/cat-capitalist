@@ -1,29 +1,32 @@
 import Phaser from 'phaser';
 import { ACCESSORIES, SLOT_LABELS, SLOTS } from '../../logic/data/accessories.ts';
 import { BREEDS, COATS, RARITIES } from '../../logic/data/cats.ts';
-import { breedsFound, bestCatBonusPct, buyListedCat, catBonusPct, catListing, catName, catRarity, coatsFound, cycleAccessory, TOTAL_CAT_COMBINATIONS, undiscoveredCatCombos, type CatListing } from '../../logic/collection.ts';
+import { bestCatBonusPct, buyListedCat, catBonusPct, catListing, catName, catRarity, cycleAccessory, TOTAL_CAT_COMBINATIONS, undiscoveredCatCombos, type CatListing } from '../../logic/collection.ts';
 import { fmt } from '../../logic/format.ts';
 import type { Cat } from '../../logic/state.ts';
 import { hex, mix, shade } from '../art/color.ts';
-import { drawCat } from '../art/drawCat.ts';
+import { drawCat, drawSilhouette } from '../art/drawCat.ts';
 import { drawIcon } from '../art/icons.ts';
 import { pen } from '../art/pen.ts';
-import { C, CX, CY, EDGE, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
+import { C, CX, CY, EDGE, GOLD, MUTED, RED, textRes, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { revealCat } from '../ui/catReveal.ts';
 import { catStage } from '../ui/catStage.ts';
 import { recolor } from '../ui/Ui.ts';
 
 const CAT_COUNT = TOTAL_CAT_COMBINATIONS;
-const MYSTERY_CAT = { breed: 0, coat: 1, head: -1, face: -1, neck: -1 };
 
-const PER_PAGE = 28;
 /** The left card: the selected cat and its outfit. */
-const CARD_W = 400;
+const CARD_W = 372;
 const PAD = 14;
 /** Head radius of the portrait, sized so the tallest hat and the cushion both fit the stage. */
-const PORTRAIT_R = 54;
-const STAGE_H = 192;
+const PORTRAIT_R = 68;
+const STAGE_H = 242;
+const PANEL_H = 600;
+/** The collection table: room for the breed names, then eight columns and eight rows. */
+const LABEL_W = 92;
+const TILE_PITCH_X = 67;
+const TILE_PITCH_Y = 64;
 
 /** Confirmation for a listed cat, so a misclick can't spend Diamonds or Golden Fish. */
 function confirmListedCat(game: GameScene, breed: number, coat: number, { price, currency }: CatListing) {
@@ -76,28 +79,28 @@ export function catteryView(game: GameScene) {
   const { s, ui } = game;
   game.selectedCat = Phaser.Math.Clamp(game.selectedCat, 0, s.cats.length - 1);
   const cat = s.cats[game.selectedCat];
-  const top = CY + 50;
-  ui.title('Cat Lounge', 'Your highest cat bonus always applies, even when a lower-bonus cat is your favorite.');
+  // No page title: the sidebar already names the page, and the collection needs the room.
+  const top = CY;
 
   // selected cat, with accessory slots
-  ui.box(CX, top, CARD_W, 550);
+  ui.box(CX, top, CARD_W, PANEL_H);
   const middle = CX + CARD_W / 2;
   const inner = CARD_W - PAD * 2;
-  const catY = top + PAD + 112;
+  const catY = top + PAD + 132;
   let portraitHolder!: Phaser.GameObjects.Container;
   let tintCushion!: (rarity: number) => void;
   const setStage = catStage(game, CX + PAD, top + PAD, inner, STAGE_H, catRarity(cat), () => {
     tintCushion = cushion(game, middle, catY, PORTRAIT_R, catRarity(cat));
     portraitHolder = ui.own(game.add.container(middle, catY));
   });
-  const catTitle = ui.txt(middle, top + 241, '', 24, '#ffffff', true).setOrigin(0.5);
-  const catDetails = ui.txt(middle, top + 265, '', 14, MUTED).setOrigin(0.5);
-  ui.rect(middle, top + 308, inner, 52, C.dark, 12);
-  ui.rect(middle, top + 308, 1, 32, 0xffffff, 0, EDGE);
+  const catTitle = ui.txt(middle, top + 291, '', 24, '#ffffff', true).setOrigin(0.5);
+  const catDetails = ui.txt(middle, top + 315, '', 14, MUTED).setOrigin(0.5);
+  ui.rect(middle, top + 358, inner, 52, C.dark, 12);
+  ui.rect(middle, top + 358, 1, 32, 0xffffff, 0, EDGE);
   const [catProfit] = [['This cat', ''], ['Best cat, always active', `+${bestCatBonusPct(s)}`]].map(([label, bonus], k) => {
     const x = middle + (k - 0.5) * (inner / 2);
-    ui.txt(x, top + 296, label, 13, MUTED).setOrigin(0.5);
-    return ui.txt(x, top + 317, bonus, 18, k ? GOLD : '#ffffff', true).setOrigin(0.5);
+    ui.txt(x, top + 346, label, 13, MUTED).setOrigin(0.5);
+    return ui.txt(x, top + 367, bonus, 18, k ? GOLD : '#ffffff', true).setOrigin(0.5);
   });
 
   const restyle = () => {
@@ -106,18 +109,18 @@ export function catteryView(game: GameScene) {
     refreshSelectedCat();
     if (game.s.favorite === game.selectedCat) game.sidebar.drawFavorite();
   };
-  ui.txt(CX + PAD + 4, top + 357, 'Outfit', 17, '#ffffff', true).setOrigin(0, 0.5);
+  ui.txt(CX + PAD + 4, top + 407, 'Outfit', 17, '#ffffff', true).setOrigin(0, 0.5);
   // One tap takes everything off this cat.
-  const resetButton = ui.button(CX + CARD_W - PAD - 54, top + 357, 108, 26, 'Remove all', C.cardLight, () => {
+  const resetButton = ui.button(CX + CARD_W - PAD - 54, top + 407, 108, 26, 'Remove all', C.cardLight, () => {
     const selected = game.s.cats[game.selectedCat];
     for (const slot of SLOTS) selected[slot] = -1;
     restyle();
   }, 12, 'close');
   // One stepper per slot: arrows at the ends of a single well, and what is worn between them.
-  const stepperW = 272;
+  const stepperW = 252;
   const stepperX = CX + CARD_W - PAD - stepperW / 2;
   const steppers = SLOTS.map((slot, k) => {
-    const y = top + 393 + k * 38;
+    const y = top + 443 + k * 38;
     ui.txt(CX + PAD + 4, y, SLOT_LABELS[slot], 15, MUTED).setOrigin(0, 0.5);
     ui.rect(stepperX, y, stepperW, 34, C.dark, 10);
     const label = ui.txt(stepperX, y, '', 14, '#ffffff', true).setOrigin(0.5);
@@ -137,7 +140,7 @@ export function catteryView(game: GameScene) {
     };
     return { slot, buttons, show };
   });
-  const favoriteButton = ui.button(middle, top + 517, inner, 40, '', C.orange, () => {
+  const favoriteButton = ui.button(middle, top + 567, inner, 40, '', C.orange, () => {
     game.s.favorite = game.selectedCat;
     game.save();
     game.sfx.play('favorite');
@@ -145,71 +148,66 @@ export function catteryView(game: GameScene) {
     refreshSelectedCat();
   });
 
-  // where cats come from
-  const ax = CX + 412;
-  const aw = 1048 - 412;
-  const textX = ax + 20;
-  const right = ax + aw - 20;
-  ui.box(ax, top, aw, 132);
-  ui.txt(textX, top + 11, 'Finding Cats', 20, '#ffffff', true);
-  let tallyX = right;
-  for (const [label, count] of [['Coats', `${coatsFound(s)}/${COATS.length}`], ['Breeds', `${breedsFound(s)}/${BREEDS.length}`]]) {
-    const value = ui.txt(tallyX, top + 15, count, 15, '#ffffff', true).setOrigin(1, 0);
-    tallyX -= value.width + 6;
-    tallyX -= ui.txt(tallyX, top + 15, label, 15, MUTED).setOrigin(1, 0).width + 20;
+  // the collection: one row per breed, one column per coat
+  const gridX = CX + CARD_W + 12;
+  const gridW = 1048 - CARD_W - 12;
+  const left = gridX + 18;
+  ui.box(gridX, top, gridW, PANEL_H);
+  const heading = ui.txt(left, top + 11, 'Collection', 20, '#ffffff', true);
+  ui.txt(left + heading.width + 10, top + 11, `${CAT_COUNT - undiscoveredCatCombos(s).length} / ${CAT_COUNT}`, 20, GOLD, true);
+  ui.txt(left, top + 37, 'Find mystery cats in the Cat Shop. Cats with a price are sold right here.', 13, MUTED);
+  // The key to the tiles' colors, drawn as tiny tiles.
+  let keyX = gridX + gridW - 18;
+  for (const { name, color } of [...RARITIES].reverse()) {
+    keyX -= ui.txt(keyX, top + 23, name, 13, MUTED).setOrigin(1, 0.5).width + 13;
+    ui.rect(keyX, top + 23, 13, 13, mix(C.dark, color, 0.3), 4).setStrokeStyle(1.5, color);
+    keyX -= 21;
   }
-  // The odds drawn to scale: each rarity as wide as its chance.
-  const oddsW = aw - 40;
-  let oddsX = textX;
-  let keyX = textX;
-  for (const { name, weight, color } of RARITIES) {
-    const w = (oddsW - 9) * (weight / 100);
-    ui.rect(oddsX + w / 2, top + 48, w, 8, color, 4);
-    oddsX += w + 3;
-    keyX += ui.txt(keyX, top + 57, `${name} ${weight}%`, 14, hex(color), true).width + 18;
-  }
-  ui.txt(textX, top + 83, 'Mystery cats come from the Cat Shop. Cats with a price tag are sold right here for Golden Fish or Diamonds, which the Investors trade for.', 14, MUTED)
-    .setWordWrapWidth(oddsW);
+  const columnX = (coat: number) => left + LABEL_W + (coat + 0.5) * TILE_PITCH_X;
+  const rowY = (breed: number) => top + 110 + breed * TILE_PITCH_Y;
+  const coatLabels = COATS.map(({ name }, coat) => ui.txt(columnX(coat), top + 66, name, 13, MUTED).setOrigin(0.5));
+  const breedLabels = BREEDS.map(({ name }, breed) => ui.txt(left, rowY(breed), name, 13, MUTED).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 8));
 
-  // collection grid
-  const gridTop = top + 144;
-  ui.box(ax, gridTop, aw, 406);
-  const heading = ui.txt(textX, gridTop + 9, 'Collection', 20, '#ffffff', true);
-  ui.txt(textX + heading.width + 10, gridTop + 9, `${CAT_COUNT - undiscoveredCatCombos(s).length} / ${CAT_COUNT}`, 20, GOLD, true);
-  ui.txt(textX, gridTop + 34, 'Edges show rarity. Dark cats are still to be found.', 13, MUTED);
-  let catPage = Math.floor((cat.breed * COATS.length + cat.coat) / PER_PAGE);
-  const pageCount = Math.ceil(CAT_COUNT / PER_PAGE);
-  const showPager = ui.pager(right - 129, gridTop + 30, 84, (dir) => {
-    catPage = Phaser.Math.Clamp(catPage + dir, 0, pageCount - 1);
-    refreshSelectedCat();
-    ui.dealIn(gridColumns, dir);
-  });
-  const gridColumns = Array.from({ length: 7 }, () => ui.own(game.add.container(0, 0)));
-  const catCards = Array.from({ length: CAT_COUNT }, (_, slot) => ui.within(gridColumns[(slot % PER_PAGE) % 7], () => {
-    const breed = Math.floor(slot / COATS.length);
-    const coat = slot % COATS.length;
-    const page = Math.floor(slot / PER_PAGE);
+  // The cats never move here, so they are painted once into a picture: drawing 64 of them every frame is slow.
+  const density = textRes(game);
+  const tableW = COATS.length * TILE_PITCH_X;
+  const tableH = BREEDS.length * TILE_PITCH_Y;
+  const tableX = left + LABEL_W;
+  const tableY = rowY(0) - TILE_PITCH_Y / 2;
+  const models = game.make.container({}, false).setScale(density);
+  const addModel = (x: number, y: number, r: number, model: Cat) => {
+    const drawn = drawCat(game, x - tableX, y - tableY, r, model);
+    models.add(drawn);
+    return drawn;
+  };
+  const tiles = ui.own(game.add.container(0, 0));
+  const picture = ui.own(game.add.renderTexture(tableX + tableW / 2, tableY + tableH / 2, tableW * density, tableH * density).setScale(1 / density));
+
+  const catCards = BREEDS.flatMap((_, breed) => COATS.map((__, coat) => {
     const index = s.cats.findIndex((owned) => owned.breed === breed && owned.coat === coat);
     const c = index >= 0 ? s.cats[index] : undefined;
     const listing = c ? undefined : catListing(breed, coat);
     const bare: Cat = { breed, coat, head: -1, face: -1, neck: -1 };
     const { color } = RARITIES[catRarity(bare)];
-    const cx = textX + 39.5 + ((slot % PER_PAGE) % 7) * 86.2;
-    const cy = gridTop + 99 + Math.floor((slot % PER_PAGE) / 7) * 84;
-    const card = ui.rect(cx, cy, 79, 78, C.dark, 12).setVisible(false);
-    const parts: (Phaser.GameObjects.Container | Phaser.GameObjects.Text)[] = [
-      ui.own(drawCat(game, cx, listing ? cy - 5 : cy + 6, listing ? 20 : 25, c || listing ? bare : MYSTERY_CAT)).setAlpha(c ? 1 : listing ? 0.7 : 0.16),
-    ];
+    const cx = columnX(coat);
+    const cy = rowY(breed);
+    const card = ui.within(tiles, () => ui.rect(cx, cy, TILE_PITCH_X - 5, TILE_PITCH_Y - 5, C.dark, 10));
+    if (c || listing) addModel(cx, cy + 5, 20.5, bare).setAlpha(c ? 1 : 0.7);
     if (listing) {
+      // The price hangs on the tile's bottom edge, so the cat keeps the size of all the others.
       const fish = listing.currency === 'fish';
-      const { icon, label } = ui.iconText(cx, cy + 27, fish ? 'fish' : 'diamond', 7, String(listing.price), 14, fish ? GOLD : hex(C.diamond), true);
-      parts.push(icon, label);
+      const color = fish ? C.gold : C.diamond;
+      const tag = ui.rect(cx, cy + 25, 0, 17, C.dark, 8.5);
+      const { label } = ui.iconText(cx, cy + 25, fish ? 'fish' : 'diamond', 6, String(listing.price), 12, hex(color), true);
+      tag.setSize(label.width + 34, 17).setRounded(8.5).setOrigin(0.5).setStrokeStyle(1, color, 0.6);
+    } else if (!c) {
+      models.add(drawSilhouette(game, cx - tableX, cy + 5 - tableY, 20.5, breed, C.card));
+      ui.txt(cx, cy + 5, '?', 18, MUTED, true).setOrigin(0.5).setAlpha(0.5);
     }
-    const favoriteMark = ui.icon(cx + 28, cy - 27, 8, 'star');
-    const newTag = c && game.isNew(`${breed}:${coat}`) ? ui.newTag(cx - 18, cy - 28) : undefined;
+    const favoriteMark = ui.icon(cx + 23, cy - 21, 7, 'star');
+    const newTag = c && game.isNew(`${breed}:${coat}`) ? ui.newTag(cx - 13, cy - 24) : undefined;
 
     let hovered = false;
-    let shown = false;
     const paint = () => {
       const selected = c !== undefined && index === game.selectedCat;
       // Found cats sit in a tile tinted by their rarity; the others stay in the dark.
@@ -217,7 +215,8 @@ export function catteryView(game: GameScene) {
       if (selected) card.setStrokeStyle(3, C.orange);
       else if (hovered) card.setStrokeStyle(2, c ? color : 0xffffff, c ? 1 : 0.4);
       else if (c) card.setStrokeStyle(1.5, mix(C.dark, color, 0.62));
-      else card.setStrokeStyle(1, listing ? C.cardLight : 0xffffff, listing ? 1 : 0.05);
+      else if (listing) card.setStrokeStyle(1, C.cardLight);
+      else card.setStrokeStyle();
     };
     const choose = listing ? () => confirmListedCat(game, breed, coat, listing) : c && (() => {
       game.clearNew(`${breed}:${coat}`);
@@ -226,25 +225,20 @@ export function catteryView(game: GameScene) {
       refreshSelectedCat();
     });
     if (choose) {
+      card.setInteractive({ useHandCursor: true });
       card.on('pointerdown', choose);
       card.on('pointerover', () => { hovered = true; paint(); });
       card.on('pointerout', () => { hovered = false; paint(); });
     }
     return () => {
-      const visible = page === catPage;
-      if (visible !== shown) {
-        shown = visible;
-        hovered = false;
-        card.setVisible(visible);
-        if (choose && visible) card.setInteractive({ useHandCursor: true });
-        else card.disableInteractive();
-      }
-      parts.forEach((part) => part.setVisible(visible));
-      favoriteMark.setVisible(visible && c !== undefined && index === s.favorite);
-      newTag?.setVisible(visible && game.isNew(`${breed}:${coat}`));
+      favoriteMark.setVisible(c !== undefined && index === s.favorite);
+      newTag?.setVisible(game.isNew(`${breed}:${coat}`));
       paint();
     };
   }));
+
+  picture.draw(models).render();
+  models.destroy();
 
   function refreshSelectedCat() {
     const selected = game.s.cats[game.selectedCat];
@@ -272,7 +266,8 @@ export function catteryView(game: GameScene) {
     favoriteButton.setLabel(isFavorite ? 'Your Favorite' : 'Set as Favorite', 'star');
     favoriteButton.setColor(isFavorite ? C.unavailable : C.orange);
     catCards.forEach((refreshCard) => refreshCard());
-    showPager(catPage, pageCount);
+    coatLabels.forEach((label, coat) => recolor(label, coat === selected.coat ? '#ffffff' : MUTED));
+    breedLabels.forEach((label, breed) => recolor(label, breed === selected.breed ? '#ffffff' : MUTED));
   }
 
   refreshSelectedCat();
