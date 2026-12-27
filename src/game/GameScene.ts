@@ -340,8 +340,8 @@ export class GameScene extends Phaser.Scene {
     if (autoHireFirstManager(s)) {
       const { manager, name } = BUSINESSES[0];
       this.save();
-      this.ui.toast(`${manager} saw how hard you work and took over the ${name} for free!`, 'important', 'tie');
-      if (!this.ui.hasPanel) showManagerIntro(this, 0);
+      if (this.ui.hasPanel) this.ui.toast(`${manager} saw how hard you work and took over the ${name} for free!`, 'important', 'tie');
+      else showManagerIntro(this, 0, true);
     }
     const target = managerTipTarget(s);
     this.tipSeconds = target === this.tipTarget ? this.tipSeconds + 1 : 0;
