@@ -385,9 +385,8 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
     skull.fillStyle(shade(fur, 0.58)).fillEllipse(0, 0, r * 2 * wide + outline * 2, r * 1.8 + outline * 2);
   }
   skull.fillStyle(fur).fillEllipse(0, 0, r * 2 * wide, r * 1.8);
-  // Soft light from above and shade underneath give the head some roundness.
+  // Shade underneath gives the head some roundness. No light on the forehead: it read as a film over the fur.
   const sp = pen(skull, r);
-  sp.glow(-0.06, -0.42, 1.3 * wide, 0.74, 0xffffff, breed.hairless ? 0.26 : 0.2);
   sp.glow(0, 0.56, 1.5 * wide, 0.62, shade(fur, 0.62), 0.3);
 
   if (breed.ears === 'folded') {

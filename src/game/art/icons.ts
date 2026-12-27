@@ -109,6 +109,8 @@ const goose = (p: Pen, body: number, x = 0, y = 0, s = 1) => {
 
 const hatCone = (p: Pen, color: number, tip: Point = [0, -0.95]) => p.poly([[-0.62, 0.55], [0.62, 0.55], tip], color, shade(color, 0.55));
 
+/** Tint of a see-through lens: any stronger and the eyes behind it look faded. */
+const CLEAR_LENS = 0.08;
 const roundLenses = (p: Pen, radius: number, frame: number, lens: number, alpha: number) => {
   const rim = shade(frame, 0.5);
   for (const side of MIRROR) {
@@ -649,8 +651,8 @@ const ICONS: Record<IconName, Draw> = {
   },
 
   // ---- glasses: unit = the cat's radius, (0, 0) = between the eyes, eyes at x = +-0.36 ----
-  readingGlasses: (p) => roundLenses(p, 0.24, 0x7b4b2a, 0xdff4ff, 0.3),
-  roundSpecs: (p) => roundLenses(p, 0.29, 0xe0a63a, 0xdff4ff, 0.25),
+  readingGlasses: (p) => roundLenses(p, 0.24, 0x7b4b2a, 0xdff4ff, CLEAR_LENS),
+  roundSpecs: (p) => roundLenses(p, 0.29, 0xe0a63a, 0xdff4ff, CLEAR_LENS),
   coolShades: (p) => boxShades(p, 0.52, 0.36, 0x0e0e16, 0x1b1b26),
   bubblegumShades: (p) => {
     for (const side of MIRROR) {
@@ -681,7 +683,7 @@ const ICONS: Record<IconName, Draw> = {
   },
   tapeSpecs: (p) => {
     for (const side of MIRROR) {
-      p.box(side * 0.37, 0, 0.5, 0.42, 0.06, 0xdff4ff, 0x15101c, 0.25);
+      p.box(side * 0.37, 0, 0.5, 0.42, 0.06, 0xdff4ff, 0x15101c, CLEAR_LENS);
       p.line(side * 0.62, -0.04, side * 0.97, -0.12, 0x15101c, 1);
     }
     p.box(0, -0.02, 0.28, 0.2, 0.03, WHITE, 0xb9c2d0);
@@ -696,7 +698,7 @@ const ICONS: Record<IconName, Draw> = {
     for (const side of MIRROR) p.line(0.37 - side * 0.09, 0.03, 0.37 + side * 0.09, 0.1, 0xeae6da, 0.6);
   },
   monocle: (p) => {
-    p.circle(0.36, 0, 0.27, 0xdff4ff, undefined, 0.3);
+    p.circle(0.36, 0, 0.27, 0xdff4ff, undefined, CLEAR_LENS);
     p.arc(0.36, 0, 0.27, 0, 360, GOLD, 1.4);
     p.arc(0.36, 0, 0.27, 0, 360, GOLD_EDGE, 0.5);
     p.line(0.27, -0.12, 0.42, -0.16, WHITE, 0.8);
@@ -1051,7 +1053,7 @@ const ICONS: Record<IconName, Draw> = {
 
   // ---- specials: fan tributes ----
   wizardSpecs: (p) => {
-    roundLenses(p, 0.24, 0x2b1e2f, 0xdfe9f5, 0.35);
+    roundLenses(p, 0.24, 0x2b1e2f, 0xdfe9f5, CLEAR_LENS);
     // the famous lightning scar, just above the left lens
     p.poly([[-0.5, -0.72], [-0.36, -0.5], [-0.46, -0.48], [-0.3, -0.28], [-0.42, -0.46], [-0.32, -0.48]], GOLD, GOLD_EDGE);
   },
