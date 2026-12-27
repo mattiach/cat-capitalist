@@ -23,3 +23,13 @@ body {
 canvas {
   display: block;
 }
+
+input::placeholder {
+  color: #a593bd;
+  opacity: 1;
+}
+
+input::selection {
+  background: #ffad55;
+  color: #1c1129;
+}
