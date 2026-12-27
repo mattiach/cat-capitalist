@@ -1,27 +1,30 @@
+import { deepStrictEqual } from 'node:assert';
 import { readdirSync } from 'node:fs';
 import { accessoryCost } from './collection.ts';
-import { catShopPrice } from './catShop.ts';
+import { buyMysteryCat, canVisitCatShop, catShopPrice } from './catShop.ts';
 import { spend } from './state.ts';
 // Run with: node src/logic/check.ts
 import { AWARD_GROUPS, AWARDS, checkAwards } from './awards.ts';
-import { addCatToCollection, buyAccessory, buyListedCat, catRarity, cycleAccessory } from './collection.ts';
+import { addCatToCollection, bestCatBonus, buyAccessory, buyListedCat, catBonus, catListing, catRarity, collectionBonus, cycleAccessory, findableCatCombos } from './collection.ts';
 import { BREEDS, COATS } from './data/cats.ts';
 import { DIAMOND_CATS, STRAY_DIAMOND_CHANCE } from './data/diamonds.ts';
 import { buyTrack, changeVolume, currentTrack, MUSIC_TRACKS, ownsTrack, selectTrack, stepTrack, toggleMusic, trackCost, trackPrice } from './music.ts';
 import { CHEATS, redeemCheat } from './cheats.ts';
 import { ACCESSORIES, isPremiumAccessory, SLOTS } from './data/accessories.ts';
-import { BUSINESSES } from './data/businesses.ts';
+import { BUSINESSES, MAX_BUSINESS_LEVEL, MILESTONES } from './data/businesses.ts';
+import { CAT_SHOP_BUSINESS_COUNT, CAT_SHOP_BUSINESS_LEVEL, CAT_SHOP_EARLY_MULTIPLIER, CAT_SHOP_EARLY_PURCHASES, CAT_SHOP_PRICE_MULTIPLIER } from './data/catShop.ts';
 import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
 import { INVESTORS } from './data/investors.ts';
 import { SUPER_MANAGERS, SUPER_MULT, SUPER_ZOOMIES_TIME } from './data/superManagers.ts';
 import { UPGRADES } from './data/upgrades.ts';
 import { collectInvestment, investAll, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
-import { buy, buyPermanentUpgrade, cost, cycleTime, hire, hireSuper, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT } from './economy.ts';
-import { fmt, fmtCompact, fmtDuration, fmtTime } from './format.ts';
+import { buy, buyPermanentUpgrade, buyUpgrade, cost, cycleTime, hire, hireSuper, incomeRate, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT, ZOOMIES_TIME, zoomiesDuration } from './economy.ts';
+import { fmt, fmtCompact, fmtDuration, fmtTime, superRewardText } from './format.ts';
 import { accessoryTipDue, affordableForever, affordableSuper, autoHireFirstManager, dueHints, FREE_MANAGER_LEVEL, HINT_REPEAT, managerTipDue, managerTipTarget, pickHint } from './tips.ts';
+import { noticeText } from './notices.ts';
 import { angelMult, angelsToClaim, ascend, ascendFish, canAscend, lifetimeForAngels, MAX_ANGELS, minAscendClaim } from './prestige.ts';
 import { isVictory } from './victory.ts';
-import { gainDiamonds, load, newState, parseSaveData, restartedState } from './state.ts';
+import { gainDiamonds, load, newState, parseSaveData, restartedState, type State } from './state.ts';
 import { catchStray } from './strays.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from './unlocks.ts';
 
@@ -549,9 +552,22 @@ console.log('investor and rebalance checks ok');
   ok(affordableSuper(supers) === 0 && dueHints(supers, 0).some((hint) => hint.id === 'super'), 'an affordable Super Manager gets a hint');
 }
 
+// merged notifications: names while they fit, then counts, and rewards always add up
+{
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+  ok(noticeText('levelUp', named('A')) === 'A leveled up!', 'one level up names the business');
+  ok(noticeText('levelUp', named('A', 'A', 'A')) === 'A leveled up ×3!', 'the same business again adds a tally');
+  ok(noticeText('upgrade', named('A', 'B')) === 'A and B purchased!', 'two upgrades are both named');
+  ok(noticeText('upgrade', named('A', 'B', 'C')) === '3 upgrades purchased!', 'more upgrades are counted');
+  ok(noticeText('award', [{ name: 'A', amount: 5 }, { name: 'B', amount: 10 }, { name: 'C', amount: 5 }]) === '3 awards  +20 Fish', 'award fish add up');
+  ok(noticeText('fish', [{ name: 'A', amount: 5 }]) === '+5 Golden Fish · A' && noticeText('fish', [{ name: 'A', amount: 5 }, { name: 'A', amount: 5 }]) === '+10 Golden Fish · 2 rewards', 'fish add up');
+  ok(noticeText('diamond', [{ name: 'A', amount: 1 }]) === '+1 Diamond · A!' && noticeText('diamond', [{ name: 'A', amount: 1 }, { name: 'B', amount: 2 }]) === '+3 Diamonds!', 'diamonds add up');
+  console.log('merged notification checks ok');
+}
+
 // play time: kept through ascending and saves, bad values fall back
 {
-  ok(fmtDuration(90061) === '25h 1m' && fmtDuration(59) === '0h 0m', 'durations past a day');
+  ok(fmtDuration(90061) === '01-01-01' && fmtDuration(59) === '00-00-00' && fmtDuration(86399) === '00-23-59' && fmtDuration(123 * 86400) === '123-00-00', 'durations as DD-HH-MM');
   const played = { ...newState(), playSeconds: 1234, startedAt: 1000, lifetime: lifetimeForAngels(10) };
   const after = load(JSON.stringify(ascend(played)));
   ok(after.playSeconds === 1234 && after.startedAt === 1000, 'play time survives ascending and saves');
@@ -577,4 +593,285 @@ console.log('investor and rebalance checks ok');
   fishShopper.fish = fishListing.price;
   ok(buyListedCat(fishShopper, fishListing.breed, fishListing.coat) !== undefined && fishShopper.fish < fishListing.price + 10, 'fish cats are bought with Golden Fish');
   console.log('listed cat checks ok');
+}
+
+// saves: every field comes back exactly as it was, and broken data is refused before it can replace a good game
+{
+  const bow = ACCESSORIES.findIndex((a) => a.slot === 'head' && !a.retired);
+  const shades = ACCESSORIES.findIndex((a) => a.slot === 'face' && !a.retired);
+  const bell = ACCESSORIES.findIndex((a) => a.slot === 'neck' && !a.retired);
+  const full: State = {
+    money: 123.5, lifetime: 4e15, angels: 42, giftedAngels: 2, fish: 77, diamonds: 3, diamondsFound: 9,
+    musicOwned: [paid.fileName], musicSelected: paid.fileName, musicOn: false, musicShuffle: false, musicVolume: 0.3, sfxVolume: 0.4,
+    boost: 12.5,
+    biz: BUSINESSES.map((_, i) => ({ owned: i + 2, progress: i / 10, running: i % 2 === 0, manager: i % 3 === 0 })),
+    upgrades: [true, false, true], investments: { [fast.id]: { readyAt: 5000 }, [slow.id]: { cooldownUntil: 9000 } },
+    permanentUpgrades: [true, false, true], superManagers: [false, true], accessories: ACCESSORIES.map((_, i) => i % 2 === 0),
+    redeemedCheats: ['MONEY'], cheatsUnlocked: true, awards: [false, true, true], best: BUSINESSES.map((_, i) => i + 5),
+    cats: [{ breed: 0, coat: 0, head: -1, face: -1, neck: -1, starter: true }, { breed: 3, coat: 5, head: bow, face: shades, neck: bell }],
+    catShopPurchases: 4, favorite: 1, strays: 8, ascensions: 2, savedAt: 1111, playSeconds: 222, startedAt: 333, buyMode: 1,
+    homeTourComplete: true, heavenTourComplete: true, yarnBonusAt: 444, yarnBonusSpawned: true, yarnBonusClaimed: true,
+    accessoryTipShown: true, victoryShown: true, foundFish: 5, unlocks: { 'businesses:0': 'seen', 'boutique:1': 'new' },
+  };
+  const fresh = newState();
+  for (const key of Object.keys(fresh) as (keyof State)[]) {
+    ok(JSON.stringify(full[key]) !== JSON.stringify(fresh[key]), `the full test save must give ${key} a value of its own`);
+  }
+  deepStrictEqual(load(JSON.stringify(full)), full, 'a save comes back exactly as it was');
+  deepStrictEqual(load(JSON.stringify(load(JSON.stringify(full)))), full, 'saving twice changes nothing');
+
+  const refused = (change: object) => parseSaveData(JSON.stringify({ ...full, ...change })) === undefined;
+  ok(!refused({}) && !refused({ buyMode: 0 }) && !refused({ buyMode: 3 }), 'good saves are accepted, whatever the buy mode');
+  const biz = (change: object) => full.biz.map((b, i) => (i === 3 ? { ...b, ...change } : b));
+  const cats = (change: object) => [full.cats[0], { ...full.cats[1], ...change }];
+  const broken: Record<string, unknown[]> = {
+    money: ['1', null], lifetime: ['1', null], angels: ['1', null], fish: ['1', null], boost: ['1', null], giftedAngels: [1.5, -1, null],
+    biz: ['x', [], full.biz.slice(1), biz({ owned: 1.5 }), biz({ progress: null }), biz({ running: 'x' }), biz({ manager: 1 }), [...full.biz.slice(1), null]],
+    upgrades: ['x', [1]], permanentUpgrades: ['x', [1]], superManagers: ['x', [1]], accessories: ['x', [1]], awards: ['x', [1]],
+    buyMode: [-1, 4, 1.5, 'x'], homeTourComplete: [1], heavenTourComplete: [1], yarnBonusAt: ['x'], yarnBonusSpawned: [1], yarnBonusClaimed: [1],
+    best: ['x', [], full.best.slice(1), full.best.map(() => -1), full.best.map(() => 0.5), full.best.map(() => 'x')],
+    cats: ['x', [], [null], cats({ breed: 'x' }), cats({ coat: 0.5 }), cats({ head: -2 }), cats({ face: 0.5 }), cats({ neck: 'x' }), cats({ starter: 1 })],
+    favorite: [-1, full.cats.length, 0.5, 'x'], redeemedCheats: ['x', [1]], cheatsUnlocked: ['x'],
+    diamonds: [-1, 0.5, 'x'], diamondsFound: [-1, 0.5, 'x'], musicOwned: ['x', [1]], musicSelected: [5], musicOn: [1],
+    investments: [[], { a: 1 }, { a: { readyAt: 'x' } }, { a: { cooldownUntil: 'x' } }], unlocks: [[], { a: 'old' }],
+    strays: [0.5, 'x'], ascensions: [0.5, 'x'], catShopPurchases: [-1, 0.5, 'x'], savedAt: ['x', null],
+  };
+  for (const [key, values] of Object.entries(broken)) {
+    for (const value of values) ok(refused({ [key]: value }), `a save with ${key} = ${JSON.stringify(value)?.slice(0, 60)} is refused`);
+  }
+  for (const raw of ['', '{', '[]', 'null', '5', '"x"']) ok(parseSaveData(raw) === undefined, `${raw || 'nothing'} is not a save`);
+
+  // cats and items the game doesn't know can't be drawn: they go, everything else stays
+  const alien = { breed: BREEDS.length, coat: 0, head: -1, face: -1, neck: -1 };
+  const cleaned = load(JSON.stringify({ ...full, cats: [full.cats[0], alien, { ...alien, breed: 0, coat: COATS.length }, { ...alien, breed: -1 }, full.cats[1]], favorite: 4 }));
+  deepStrictEqual(cleaned, full, 'unknown cats are left out and the favorite stays the same cat');
+  ok(load(JSON.stringify({ ...full, cats: [...full.cats, alien], favorite: 2 })).favorite === 0, 'an unknown favorite falls back to the first cat');
+  ok(refused({ cats: [alien], favorite: 0 }), 'a save with only unknown cats is refused');
+  const retired = ACCESSORIES.findIndex((a) => a.slot === 'neck' && a.retired);
+  const undressed = load(JSON.stringify({ ...full, cats: cats({ head: ACCESSORIES.length, neck: retired }) })).cats[1];
+  ok(undressed.head === -1 && undressed.face === shades && undressed.neck === -1, 'unknown and retired items come off, the rest stays on');
+
+  // older saves
+  const moved = load(JSON.stringify({ ...full, cats: cats({ head: shades, face: -1, neck: -1 }) })).cats[1];
+  ok(moved.head === -1 && moved.face === shades && moved.neck === -1, 'an item that changed slot moves to the new one');
+  const taken = load(JSON.stringify({ ...full, cats: cats({ head: shades, face: shades, neck: -1 }) })).cats[1];
+  ok(taken.head === -1 && taken.face === shades, 'an item that changed slot never pushes another one out');
+  const gaps = load(JSON.stringify({ ...full, upgrades: [null, true], accessories: [null, true], awards: [null, true], permanentUpgrades: [null, true], superManagers: [null, true] }));
+  for (const key of ['upgrades', 'accessories', 'awards', 'permanentUpgrades', 'superManagers'] as const) deepStrictEqual(gaps[key], [false, true], `gaps in ${key} read as not owned`);
+  const { cheatsUnlocked: _, ...beforeCheats } = full;
+  const idle = full.biz.map((b) => ({ ...b, manager: false }));
+  ok(load(JSON.stringify(beforeCheats)).cheatsUnlocked && !load(JSON.stringify({ ...beforeCheats, biz: idle })).cheatsUnlocked && load(JSON.stringify({ ...beforeCheats, biz: idle, redeemedCheats: ['LION'] })).cheatsUnlocked, 'cheats unlock in older saves with a manager or LION');
+  ok(load(JSON.stringify({ ...full, cats: [{ breed: 0, coat: 0, head: -1, face: -1, neck: -1 }], favorite: 0 })).cats[0].starter === true, 'the first cat of an older save is the starter');
+  console.log('save checks ok');
+}
+
+// earnings: what a cycle pays reaches the player, and every multiplier counts exactly once
+{
+  const e = newState();
+  Object.assign(e.biz[1], { owned: 3, manager: true });
+  Object.assign(e.biz[2], { owned: 2, running: true });
+  e.money = 10;
+  e.lifetime = 100;
+  const paidOut = tick(e, 7); // two whole Milk Bar cycles of 3 s, one Box Factory cycle of 6 s
+  ok(paidOut === 2 * 3 * BUSINESSES[1].revenue + 2 * BUSINESSES[2].revenue, 'a tick pays every finished cycle');
+  ok(e.money === 10 + paidOut && e.lifetime === 100 + paidOut, 'earnings go to the money and to the lifetime total');
+  ok(near(e.biz[1].progress, 1) && e.biz[1].manager && !e.biz[2].running && e.biz[2].progress === 0, 'managers keep the started cycle, manual ones stop');
+  ok(near(tick(e, 2), 45), 'the started cycle finishes on time');
+  ok(near(incomeRate(e), revenue(e, 1) / cycleTime(1, 3, e)), 'income per second counts managed businesses only');
+  const away = newState();
+  Object.assign(away.biz[1], { owned: 30, manager: true });
+  ok(Math.abs(tick(away, 86400) / (incomeRate(away) * 86400) - 1) < 1e-3, 'a day away pays a day of income');
+
+  const own = UPGRADES.findIndex((u) => u.target === 1);
+  const every = UPGRADES.findIndex((u) => u.target === -1);
+  const up = newState();
+  up.biz[1].owned = 1;
+  const [yarn, milk] = [revenue(up, 0), revenue(up, 1)];
+  up.money = UPGRADES[own].cost - 1;
+  ok(!buyUpgrade(up, own) && !up.upgrades[own] && up.money === UPGRADES[own].cost - 1, 'no upgrade without the money');
+  up.money = UPGRADES[own].cost;
+  ok(buyUpgrade(up, own) && up.upgrades[own] && up.money === 0, 'an upgrade costs its price');
+  ok(near(revenue(up, 1), milk * 3) && near(revenue(up, 0), yarn), 'an upgrade triples its own business only');
+  up.money = 1e60;
+  ok(!buyUpgrade(up, own) && up.money === 1e60, 'an upgrade buys once');
+  ok(buyUpgrade(up, every) && near(revenue(up, 1), milk * 9) && near(revenue(up, 0), yarn * 3), 'shared upgrades triple everything');
+  ok(load(JSON.stringify(up)).upgrades[own], 'upgrades survive a reload');
+  up.lifetime = lifetimeForAngels(10);
+  ok(ascend(up).upgrades.length === 0, 'ascending resets upgrades');
+
+  const boosted = { ...newState(), angels: 10 };
+  boosted.cats.push({ breed: 7, coat: 0, head: -1, face: -1, neck: -1 }, { breed: 0, coat: 2, head: -1, face: -1, neck: -1 });
+  ok(bestCatBonus(boosted) === catBonus(boosted.cats[1]) && catBonus(boosted.cats[1]) > catBonus(boosted.cats[2]) && catBonus(boosted.cats[0]) === 0, 'only the best cat counts, and the starter gives nothing');
+  boosted.accessories[ACCESSORIES.findIndex((a) => a.bonus === undefined)] = true;
+  ok(near(collectionBonus(boosted), bestCatBonus(boosted) + 0.03), 'an accessory adds 3%');
+  boosted.permanentUpgrades[whiskers] = true;
+  const calm = angelMult(10) * (1 + collectionBonus(boosted)) * PERMANENT_UPGRADES[whiskers].profit!;
+  ok(near(profitMult(boosted), calm) && near(revenue(boosted, 0), calm), 'angels, collection and permanent upgrades multiply');
+  boosted.boost = 1;
+  ok(near(profitMult(boosted) / calm, ZOOMIES_MULT), 'Zoomies multiply on top');
+
+  const b = newState();
+  b.money = 1e300;
+  ok(!buy(b, 0, 0) && !buy(b, 0, 1.5) && !buy(b, 0, -1) && b.biz[0].owned === 1, 'only whole amounts can be bought');
+  b.biz[0].owned = MAX_BUSINESS_LEVEL - 2;
+  const last = cost(0, MAX_BUSINESS_LEVEL - 2, 2);
+  b.money = last * 1.5;
+  ok(maxAffordable(0, MAX_BUSINESS_LEVEL - 2, 1e300) === 2 && buy(b, 0, 50) && b.biz[0].owned === MAX_BUSINESS_LEVEL && near(b.money / last, 0.5), 'the last levels cost only what they are');
+  ok(!buy(b, 0, 1) && maxAffordable(0, MAX_BUSINESS_LEVEL, 1e300) === 0, 'nothing to buy past the top level');
+  const staff = newState();
+  staff.money = 1e30;
+  ok(!hire(staff, 3) && staff.money === 1e30 && !staff.cheatsUnlocked, 'no manager for a business not owned');
+  ok(hire(staff, 0) && staff.cheatsUnlocked && !hire(staff, 0) && staff.money === 1e30 - managerCost(staff, 0), 'a manager is hired once and opens the cheats');
+  ok(fmt(999_999_999) === '$1.00 B' && fmt(999_990_000) === '$999.99 M' && fmt(999_999) === '$999,999' && fmt(1e15) === '$1.00 Qa' && fmt(999.9999e33) === '$1.00e+36' && fmt(1e36) === '$1.00e+36', 'amounts never read as 1000 of a unit');
+  console.log('earnings checks ok');
+}
+
+// Cat Shop: opens with enough businesses, sells one new cat at a time, and never charges for nothing
+{
+  const shop = newState();
+  shop.money = 1e30;
+  shop.biz.forEach((b, i) => { b.owned = i < CAT_SHOP_BUSINESS_COUNT ? CAT_SHOP_BUSINESS_LEVEL : 0; });
+  shop.biz[0].owned--;
+  ok(!canVisitCatShop(shop) && buyMysteryCat(shop) === undefined && shop.money === 1e30 && shop.cats.length === 1, 'the Cat Shop is closed one level short');
+  shop.biz[0].owned++;
+  ok(canVisitCatShop(shop), 'the Cat Shop opens');
+  const first = catShopPrice(shop);
+  shop.money = first - 1;
+  ok(buyMysteryCat(shop) === undefined && shop.money === first - 1 && shop.catShopPurchases === 0, 'no mystery cat without the money');
+  shop.money = first;
+  const sale = buyMysteryCat(shop, () => 0)!;
+  ok(sale.price === first && shop.cats.at(-1) === sale.cat && shop.cats.length === 2 && sale.reward !== undefined && shop.catShopPurchases === 1, 'a mystery cat joins the collection at its price');
+  const climb = (purchases: number) => catShopPrice({ ...newState(), catShopPurchases: purchases + 1 }) / catShopPrice({ ...newState(), catShopPurchases: purchases });
+  ok(near(climb(0), CAT_SHOP_EARLY_MULTIPLIER) && near(climb(CAT_SHOP_EARLY_PURCHASES - 1), CAT_SHOP_EARLY_MULTIPLIER) && near(climb(CAT_SHOP_EARLY_PURCHASES), CAT_SHOP_PRICE_MULTIPLIER), 'prices climb gently first, then steeply');
+  const total = findableCatCombos(shop).length;
+  for (let k = 0; k < total; k++) {
+    shop.money = 1e300;
+    const next = buyMysteryCat(shop)!;
+    ok(!catListing(next.cat.breed, next.cat.coat), 'the Cat Shop never sells a listed cat');
+  }
+  ok(new Set(shop.cats.map((cat) => `${cat.breed}:${cat.coat}`)).size === shop.cats.length && findableCatCombos(shop).length === 0, 'every mystery cat is a new one');
+  shop.money = 1e300;
+  ok(buyMysteryCat(shop) === undefined && shop.money === 1e300 && shop.catShopPurchases === total + 1, 'a complete collection is never charged');
+  console.log('cat shop checks ok');
+}
+
+// cheats: each code pays what it says, once, however it is typed
+{
+  const ch = newState();
+  const wrong = JSON.stringify(ch);
+  ok(!redeemCheat(ch, '  ').redeemed && !redeemCheat(ch, 'nope').redeemed && JSON.stringify(ch) === wrong, 'empty and unknown codes change nothing');
+  const rich = redeemCheat(ch, ' money ');
+  ok(rich.ok && rich.redeemed && ch.money === 1e5 && ch.lifetime === 1e5 && ch.redeemedCheats.join() === 'MONEY', 'MONEY pays $100,000');
+  const again = redeemCheat(ch, 'MONEY');
+  ok(!again.ok && !again.redeemed && ch.money === 1e5 && ch.redeemedCheats.length === 1, 'a code works once');
+  ok(redeemCheat(ch, 'GoldenFish').ok && ch.fish === 10, 'GOLDENFISH pays 10 fish');
+  ok(redeemCheat(ch, 'zoomies').ok && ch.boost === ZOOMIES_TIME, 'ZOOMIES starts the boost');
+  const long = { ...newState(), boost: 500 };
+  ok(redeemCheat(long, 'ZOOMIES').ok && long.boost === 500, 'ZOOMIES never shortens a longer boost');
+  ok(redeemCheat(ch, 'MEOW').ok && ch.accessories.filter(Boolean).length === 1, 'MEOW unlocks one accessory');
+  ok(redeemCheat(ch, 'CAT').ok && ch.cats.length === 2 && (ch.cats[1].breed !== 0 || ch.cats[1].coat !== 0), 'CAT unlocks a cat not owned yet');
+  ch.lifetime = lifetimeForAngels(10);
+  ok(!redeemCheat(ascend(ch), 'MONEY').redeemed && !redeemCheat(load(JSON.stringify(ch)), 'MONEY').redeemed, 'used codes stay used after ascending and reloading');
+
+  // LION: tops everything up and pays only the awards and milestones not reached yet
+  const pride = newState();
+  pride.awards[0] = true;
+  pride.best[0] = MILESTONES[0];
+  pride.ascensions = 5;
+  ok(redeemCheat(pride, 'LION').ok && pride.fish === AWARDS.slice(1).reduce((sum, award) => sum + award.fish, 0) + BUSINESSES.length * MILESTONES.length - 1, 'LION pays the missing awards, and one fish per missing milestone');
+  ok(pride.biz.every((b) => b.owned === MAX_BUSINESS_LEVEL && b.manager) && pride.best.every((n) => n === MAX_BUSINESS_LEVEL) && pride.ascensions === 5 && pride.cheatsUnlocked, 'LION maxes the businesses and lowers nothing');
+  ok(new Set(pride.cats.map((cat) => `${cat.breed}:${cat.coat}`)).size === BREEDS.length * COATS.length && pride.cats.length === BREEDS.length * COATS.length, 'LION completes the collection without doubles');
+  ok(pride.superManagers.length === 0 && pride.permanentUpgrades.length === 0 && sectionsWithNew(pride).size === 0, 'LION leaves the permanent bonuses to earn and flags nothing as new');
+  console.log('cheat checks ok');
+}
+
+// rewards: discoveries, accessories, strays, super managers and awards pay exactly what they promise
+{
+  const bare = { head: -1, face: -1, neck: -1 };
+  const find = (breed: number, coat: number, s = newState()) => ({ s, reward: addCatToCollection(s, { breed, coat, ...bare }, () => 0)! });
+  const rarityOf = (breed: number, coat: number) => catRarity({ breed, coat, ...bare });
+  for (const breed of [1, 7]) {
+    const [r0, r1, r2] = [0, 1, 2].map((coat) => rarityOf(breed, coat));
+    ok(find(breed, 0).s.fish === 5 * (r0 + 1), 'a first discovery can pay fish');
+    const cash = find(breed, 1).s;
+    ok(cash.money === [250, 1e3, 5e3, 25e3][r1] && cash.lifetime === cash.money, 'a first discovery can pay cash');
+    ok(find(breed, 2).s.boost === [8, 10, 15, 20][r2], 'a first discovery can pay Zoomies');
+  }
+  ok(find(1, 2, { ...newState(), boost: 58 }).s.boost === 60, 'discovery Zoomies stop at a minute');
+  const dressed = find(1, 3).s;
+  ok(dressed.accessories.filter(Boolean).length === 1 && ACCESSORIES[dressed.accessories.indexOf(true)].cost <= ACCESSORIES[0].cost && dressed.fish === 0, 'a first discovery can give a cheap accessory');
+  const wardrobe = newState();
+  wardrobe.accessories = ACCESSORIES.map(() => true);
+  ok(find(1, 3, wardrobe).s.fish === 5, 'with nothing left to wear, a first discovery pays 5 fish');
+
+  const pays = (kind: string, before: Partial<State> = {}) => {
+    const k = ACCESSORIES.findIndex((a) => a.reward?.kind === kind && !a.retired && !a.diamondCost);
+    const s = { ...newState(), ...before, money: ACCESSORIES[k].cost };
+    ok(Boolean(buyAccessory(s, k)), `${ACCESSORIES[k].name} can be bought`);
+    return { s, amount: ACCESSORIES[k].reward!.amount! };
+  };
+  const cashback = pays('money');
+  ok(cashback.s.money === cashback.amount && cashback.s.lifetime === cashback.amount, 'cash accessories pay their amount');
+  const fishy = pays('fish');
+  ok(fishy.s.fish === fishy.amount && fishy.s.money === 0, 'fish accessories pay their amount');
+  const zippy = pays('boost');
+  ok(zippy.s.boost === zippy.amount && pays('boost', { boost: 59 }).s.boost === 60, 'boost accessories add Zoomies, up to a minute');
+
+  const wallet = (change: Partial<State>) => {
+    const s = { ...newState(), ...change };
+    const before = s.money;
+    catchStray(s, 0.5);
+    ok(s.lifetime === s.money - before && s.strays === 1, 'a wallet counts as earnings, a stray as caught');
+    return s.money - before;
+  };
+  ok(wallet({}) === 100 && wallet({ money: 1e6 }) === 150e3, 'a wallet holds 15% of the money, at least $100');
+  const busy = newState().biz.map((b, i) => (i === 5 ? { ...b, owned: 10, manager: true } : b));
+  ok(near(wallet({ biz: busy }) / (incomeRate({ ...newState(), biz: busy }) * 120), 1), 'a wallet can hold two minutes of income');
+  ok(near(wallet({ biz: busy, money: 1e12 }) / 150e9, 1), 'a wallet pays the best of the two');
+  const perky = newState();
+  for (const effect of ['zoomies10', 'zoomies20']) perky.permanentUpgrades[PERMANENT_UPGRADES.findIndex((u) => u.effect === effect)] = true;
+  catchStray(perky, 0.2);
+  ok(perky.boost === ZOOMIES_TIME + 20 && zoomiesDuration(perky) === ZOOMIES_TIME + 20, 'Zoomies upgrades make strays last longer');
+
+  SUPER_MANAGERS.forEach(({ name, cost: price, reward }, i) => {
+    const s = newState();
+    s.best[5] = 1;
+    s.biz[i].owned = 1;
+    s.money = price;
+    ok(hireSuper(s, i) && s.money === 0, `${name} costs the listed price`);
+    ok(s.diamonds === Number(reward.kind === 'diamond') && s.angels === Number(reward.kind === 'angel') && s.giftedAngels === s.angels && s.boost === (reward.kind === 'zoomies' ? SUPER_ZOOMIES_TIME : 0) && s.fish === (reward.kind === 'fish' ? reward.amount : 0), `${name} pays "${superRewardText(reward)}" and nothing else`);
+    if (reward.kind === 'angel') ok(hireSuper(Object.assign(s, { angels: MAX_ANGELS, giftedAngels: 0, superManagers: [], money: price }), i) && s.angels === MAX_ANGELS && s.giftedAngels === 0, 'gifted Angel Cats stop at the cap');
+  });
+
+  // awards: nothing one step short, unlocked right on the target
+  const flags = (n: number) => Array.from({ length: n }, () => true);
+  const levels = (n: number, of = BUSINESSES.map((_, i) => i)) => ({ biz: newState().biz.map((b, i) => ({ ...b, owned: of.includes(i) ? n : 0 })) });
+  const managed = (n: number) => ({ biz: newState().biz.map((b, i) => ({ ...b, manager: i < n })) });
+  const family = (n: number) => ({ cats: Array.from({ length: n }, () => ({ breed: 0, coat: 0, ...bare })) });
+  const breeds = (n: number) => ({ cats: Array.from({ length: n }, (_, breed) => ({ breed, coat: 0, ...bare })) });
+  const targets: [award: string, target: number, state: (n: number) => Partial<State>][] = [
+    ...([['First Purr', 1e3], ['Pocket Change', 1e5], ['Millionaire Meow', 1e6], ['Billionaire Paws', 1e9], ['Trillion Treats', 1e12], ['Cosmic Fortune', 1e15], ['Golden Empire', 1e18], ['Galactic Purrfection', 1e24], ['Yarn Universe', 1e30], ['Decillion Dreams', 1e33]] as const)
+      .map(([name, n]): [string, number, (n: number) => Partial<State>] => [name, n, (lifetime) => ({ lifetime })]),
+    ['Yarn Tycoon', 100, (n) => levels(n, [0])], ['Box Baron', 100, (n) => levels(n, [2])], ['Tuna Magnate', 200, (n) => levels(n, [BUSINESSES.findIndex((b) => b.name === 'Tuna Cannery')])], ['Cats in Space', 1, (n) => levels(n, [9])],
+    ['Double Time', 25, levels], ['Speed Demon', 100, levels], ['Five Hundred Club', 500, (n) => levels(n, [4])],
+    ['Small Business', 3, (n) => levels(1, [0, 1, 2].slice(0, n))],
+    ['Middle Manager', 1, managed], ['Team Builder', 5, managed], ['Full Staff', 10, managed],
+    ['Shiny New Toy', 1, (n) => ({ upgrades: flags(n) })], ['Big Spender', 10, (n) => ({ upgrades: flags(n) })],
+    ['Super Boss', 1, (n) => ({ superManagers: flags(n) })], ['Boardroom Royalty', 10, (n) => ({ superManagers: flags(n) })],
+    ['Fancy Feline', 3, (n) => ({ accessories: flags(n) })], ['Fashion Week', 25, (n) => ({ accessories: flags(n) })],
+    ['New Friend', 2, family], ['Cat Person', 5, family], ['Cat Dozen', 12, family], ['Crazy Cat Person', 16, family],
+    ['Breed Hunter', 4, breeds], ['Breed Master', BREEDS.length, breeds],
+    ['Lucky Paws', 1, (strays) => ({ strays })], ['Stray Whisperer', 10, (strays) => ({ strays })], ['Stray Saint', 100, (strays) => ({ strays })],
+    ['Mystery Box', 1, (catShopPurchases) => ({ catShopPurchases })],
+    ['Nine Lives', 1, (ascensions) => ({ ascensions })], ['Born Again', 3, (ascensions) => ({ ascensions })], ['Five Lives', 5, (ascensions) => ({ ascensions })], ['Old Soul', 10, (ascensions) => ({ ascensions })],
+    ['Heavenly Choir', 100, (angels) => ({ angels })], ['Angel Half-Choir', 500, (angels) => ({ angels })], ['Angel Army', MAX_ANGELS, (angels) => ({ angels })],
+    ['Forever Fan', 10, (n) => ({ permanentUpgrades: flags(n) })],
+    ['First Sparkle', 1, (diamondsFound) => ({ diamondsFound })], ['Shiny Handful', 5, (diamondsFound) => ({ diamondsFound })], ['Gem Collector', 10, (diamondsFound) => ({ diamondsFound })], ['Diamond Hoard', 50, (diamondsFound) => ({ diamondsFound })], ['Living Legend', 100, (diamondsFound) => ({ diamondsFound })],
+  ];
+  for (const [name, target, state] of targets) {
+    const award = AWARDS.find((item) => item.name === name)!;
+    const short = target >= 1e3 && name !== 'Angel Army' ? target * 0.999 : target - 1;
+    ok(!award.check({ ...newState(), ...state(short) }) && award.check({ ...newState(), ...state(target) }), `${name} unlocks exactly at ${target}`);
+  }
+  console.log('reward checks ok');
 }

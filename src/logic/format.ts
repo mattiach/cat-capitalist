@@ -3,7 +3,9 @@ const SUFFIX = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'
 
 export function fmt(n: number) {
   if (n < 1e6) return '$' + Math.floor(n).toLocaleString('en-US');
-  const tier = Math.floor(Math.log10(n) / 3);
+  let tier = Math.floor(Math.log10(n) / 3);
+  // $999,999,999 rounds up to 1000.00 M: that is $1.00 B.
+  if (Number((n / 1000 ** tier).toFixed(2)) >= 1000) tier++;
   if (tier >= SUFFIX.length) return '$' + n.toExponential(2);
   return `$${(n / 1000 ** tier).toFixed(2)} ${SUFFIX[tier]}`;
 }
@@ -11,8 +13,9 @@ export function fmt(n: number) {
 export const fmtTime = (sec: number) =>
   new Date(Math.ceil(Math.max(0, sec)) * 1000).toISOString().slice(11, 19);
 
-/** Hours and minutes, for spans that can run past a day. */
-export const fmtDuration = (sec: number) => `${Math.floor(sec / 3600)}h ${Math.floor(sec / 60) % 60}m`;
+/** Days, hours and minutes as DD-HH-MM, for spans that can run past a day. Days grow past two digits. */
+export const fmtDuration = (sec: number) =>
+  [Math.floor(sec / 86400), Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60].map((n) => String(n).padStart(2, '0')).join('-');
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

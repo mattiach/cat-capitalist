@@ -25,7 +25,7 @@ export function createWindowControls(game: GameScene) {
   const headerButton = (icon: IconName, onClick: () => void) => {
     const box = game.add.container(0, 0).setVisible(false);
     ui.within(box, () => {
-      ui.button(1244, 36, 40, 40, '', C.grey, onClick, 19, icon);
+      ui.button(1244, 48, 40, 40, '', C.grey, onClick, 19, icon);
     });
     return box;
   };

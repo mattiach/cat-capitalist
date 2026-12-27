@@ -1,7 +1,7 @@
 {
   "name": "cat-capitalist",
   "private": true,
-  "version": "2.2.7",
+  "version": "2.3.3",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -9,8 +9,11 @@
     "dev:web": "vite",
     "build": "tsc -b && vite build",
     "test": "node src/logic/check.ts",
+    "check": "tsc -b && pnpm test && pnpm check:versions",
+    "check:balance": "node src/logic/balance.ts",
     "build:tauri": "pnpm update:tauri-version && tauri build",
     "tauri": "tauri",
+    "generate:screenshots": "node ./preview/scripts/generate-screenshots.js",
     "generate:previews": "node ./preview/scripts/generate-previews.js",
     "generate:video": "node ./preview/scripts/generate-video.js",
     "check:versions": "node ./scripts/check-versions.js",

@@ -34,23 +34,20 @@ export function managersView(game: GameScene) {
         return showManagerIntro(game, i);
       }
       ui.floatText(x + 420, y + 20, game.s.biz[i].owned ? 'Not enough money!' : 'Unlock it first!', RED);
-    }, 15);
+    }, 14);
     return { btn, newTag: ui.newTag(x + 26, y + 16) };
   });
 
   return () => {
-    const allHired = game.s.biz.every((biz) => biz.manager);
-    hireAll.setDisabled(allHired);
-    hireAll.setColor(allHired ? C.purchased : C.green);
+    if (game.s.biz.every((biz) => biz.manager)) hireAll.setOwned('All hired');
     buttons.forEach(({ btn, newTag }, i) => {
       newTag.setVisible(game.isNew(i));
-      const hired = game.s.biz[i].manager;
+      if (game.s.biz[i].manager) return btn.setOwned('Hired');
       const price = managerCost(game.s, i);
       const unlocked = game.s.biz[i].owned > 0;
-      if (hired) btn.setLabel('Hired', 'check');
-      else btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
-      btn.setDisabled(hired || !unlocked);
-      btn.setColor(hired ? C.purchased : !unlocked ? C.unavailable : game.s.money >= price ? C.green : C.grey);
+      btn.setLabel(unlocked ? fmt(price) : 'Unlock business first');
+      btn.setDisabled(!unlocked);
+      btn.setColor(unlocked && game.s.money >= price ? C.green : C.unavailable);
     });
   };
 }

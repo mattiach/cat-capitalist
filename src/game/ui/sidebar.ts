@@ -10,11 +10,12 @@ import { DIAMOND_CATS } from '../../logic/data/diamonds.ts';
 import { FISH_CATS } from '../../logic/data/cats.ts';
 import { anyInvestmentReady, investorsOpen } from '../../logic/investors.ts';
 import { affordableForever, affordableSuper } from '../../logic/tips.ts';
-import { hex } from '../art/color.ts';
+import { hex, mix } from '../art/color.ts';
 import { idleCat } from '../art/idleCat.ts';
-import { C, MUTED, VIEW_H } from '../constants.ts';
+import { BLEED, C, EDGE, MUTED, VIEW_H } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { TABS, type Tab } from '../views/index.ts';
+import { recolor } from './Ui.ts';
 
 const NAV_TABS = TABS.filter((tab) => tab.id !== 'cheats');
 /** Each of these starts a new group of rows, set apart by a gap and a thin line. */
@@ -30,23 +31,25 @@ const navY = (k: number) => {
   const gaps = SECTION_STARTS.filter((start) => k >= start).length;
   return NAV_MIDDLE - ((rows - 1) * 31 + SECTION_STARTS.length * SECTION_GAP) / 2 + row * 31 + gaps * SECTION_GAP;
 };
-export const loungeRowY = () => navY(NAV_TABS.findIndex((tab) => tab.id === 'cattery'));
+export const tabRowY = (id: Tab) => navY(NAV_TABS.findIndex((tab) => tab.id === id));
+/** The open tab is a raised row with an orange name, so its icon keeps its own colors. */
+const ACTIVE = mix(C.side, C.cardLight, 0.8);
+const HOVER = mix(C.side, 0xffffff, 0.08);
 
 export type Sidebar = { refresh: () => void; drawFavorite: () => void };
 
 /** Tab navigation with "something to do" badges, plus the favorite cat card. */
 export function createSidebar(game: GameScene): Sidebar {
   const { ui } = game;
-  game.add.rectangle(100, VIEW_H / 2, 200, VIEW_H, C.side);
-  game.add.rectangle(199, VIEW_H / 2, 2, VIEW_H, C.cardLight, 0.6);
-  ui.txt(100, 30, 'Cat Capitalist', 26, hex(C.orange), true).setOrigin(0.5);
+  game.add.rectangle(100 - BLEED / 2, VIEW_H / 2, 200 + BLEED, VIEW_H + BLEED * 2, C.side);
+  game.add.rectangle(199.5, VIEW_H / 2, 1, VIEW_H + BLEED * 2, 0xffffff, EDGE);
+  ui.txt(100, 46, 'Cat Capitalist', 26, hex(C.orange), true).setOrigin(0.5);
 
-  SECTION_STARTS.forEach((start) => game.add.rectangle(100, navY(start) - 15.5 - SECTION_GAP / 2, 160, 1, C.cardLight, 0.6));
+  SECTION_STARTS.forEach((start) => game.add.rectangle(100, navY(start) - 15.5 - SECTION_GAP / 2, 152, 1, 0xffffff, EDGE));
 
   const nav = NAV_TABS.map(({ id, label, icon }, k) => {
     const y = navY(k);
-    // Rows sit 31 px apart: 29 px tall leaves room for the hover border, which later rows would otherwise cover.
-    const bg = ui.rect(100, y, 176, 29, C.side, 12).setInteractive({ useHandCursor: true });
+    const bg = ui.rect(100, y, 176, 29, C.side, 10).setInteractive({ useHandCursor: true });
     const tabIcon = ui.icon(34, y, 10, icon);
     const lockIcon = ui.icon(34, y, 10, 'lock').setVisible(false);
     const labelText = ui.txt(52, y, label, 15, '#ffffff', true).setOrigin(0, 0.5);
@@ -59,17 +62,21 @@ export function createSidebar(game: GameScene): Sidebar {
       game.sfx.play('tab');
       game.show(id);
     });
-    bg.on('pointerover', () => bg.setStrokeStyle(2, C.orange));
-    bg.on('pointerout', () => bg.setStrokeStyle());
-    return { id, bg, label, labelText, tabIcon, lockIcon, badge: game.add.circle(178, y, 6, C.pink), locked: false };
+    const item = { id, bg, label, labelText, tabIcon, lockIcon, badge: game.add.circle(176, y, 4.5, C.pink), locked: false, hovered: false };
+    bg.on('pointerover', () => { item.hovered = true; });
+    bg.on('pointerout', () => { item.hovered = false; });
+    return item;
   });
 
-  ui.box(CAT_CARD.x, CAT_CARD.y, CAT_CARD.w, CAT_CARD.h).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+  const catCard = ui.box(CAT_CARD.x, CAT_CARD.y, CAT_CARD.w, CAT_CARD.h).setInteractive({ useHandCursor: true });
+  catCard.on('pointerdown', () => {
     game.selectedCat = game.s.favorite;
     game.sfx.play('tab');
     game.show('cattery');
   });
-  ui.txt(100, 510, 'YOUR CAT', 13, MUTED, true).setOrigin(0.5);
+  catCard.on('pointerover', () => catCard.setStrokeStyle(2, C.orange));
+  catCard.on('pointerout', () => catCard.setStrokeStyle(1, 0xffffff, EDGE));
+  ui.txt(100, 512, 'Your cat', 14, MUTED).setOrigin(0.5);
   const name = ui.txt(100, 684, '', 15, '#ffffff', true).setOrigin(0.5).setAlign('center').setWordWrapWidth(160);
   let portrait: Phaser.GameObjects.Container | undefined;
 
@@ -104,14 +111,19 @@ export function createSidebar(game: GameScene): Sidebar {
       const locked = (id === 'heaven' && !game.canVisitHeaven()) || (id === 'catShop' && !canVisitCatShop(s)) || (id === 'superManagers' && !superManagersOpen(s)) || (id === 'investors' && !investorsOpen(s)) ||
         ((id === 'boutique' || id === 'awards') && !game.hasManager());
       if (locked !== item.locked) {
-        if (locked) bg.disableInteractive();
+        if (locked) {
+          bg.disableInteractive();
+          item.hovered = false;
+        }
         else bg.setInteractive({ useHandCursor: true });
         tabIcon.setVisible(!locked);
         lockIcon.setVisible(locked);
       }
       item.locked = locked;
-      bg.setFillStyle(id === game.tab || (id === 'profile' && game.tab === 'cheats') ? C.orange : locked ? C.grey : C.side).setAlpha(locked ? 0.55 : 1);
-      labelText.setAlpha(locked ? 0.55 : 1).setColor(id === game.tab || (id === 'profile' && game.tab === 'cheats') ? hex(C.dark) : '#ffffff');
+      const active = id === game.tab || (id === 'profile' && game.tab === 'cheats');
+      bg.setFillStyle(active ? ACTIVE : item.hovered ? HOVER : C.side);
+      lockIcon.setAlpha(0.45);
+      recolor(labelText, active ? hex(C.orange) : locked ? MUTED : '#ffffff').setAlpha(locked ? 0.5 : 1);
       // Pink dot: something known you can act on.
       badge.setVisible(!locked && badges[id]);
     });

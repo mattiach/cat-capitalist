@@ -28,7 +28,7 @@ function confirmListedCat(game: GameScene, breed: number, coat: number, { price,
     ui.txt(cx, 412, `${rarity.name.toUpperCase()} · ${catName(preview)}`, 25, hex(rarity.color), true).setOrigin(0.5);
     ui.txt(cx, 444, `This cat: +${catBonusPct(preview)} profit bonus`, 17, GOLD).setOrigin(0.5);
     ui.iconText(cx, 474, icon, 10, `Price: ${price}  ·  You have ${fmt(game.s[currency]).slice(1)}`, 17, color, true);
-    ui.button(cx, 538, 260, 50, `Buy for ${price}`, game.s[currency] >= price ? C.green : C.grey, () => {
+    ui.button(cx, 538, 260, 50, `Buy for ${price}`, game.s[currency] >= price ? C.green : C.unavailable, () => {
       const purchase = buyListedCat(game.s, breed, coat);
       if (!purchase) return ui.floatText(cx, 520, fish ? 'Not enough Golden Fish!' : 'Not enough Diamonds!', RED);
       game.save();
@@ -48,19 +48,23 @@ export function catteryView(game: GameScene) {
 
   // selected cat, with accessory slots
   ui.box(CX, top, 400, 550);
-  const catHalo = ui.own(game.add.circle(CX + 200, top + 140, 108, rarity.color, 0.12));
-  const portraitHolder = ui.own(game.add.container(CX + 200, top + 140));
+  const catHalo = ui.own(game.add.circle(CX + 200, top + 122, 98, rarity.color, 0.12));
+  const portraitHolder = ui.own(game.add.container(CX + 200, top + 130));
   let portrait = drawCat(game, 0, 0, 68, cat);
   portraitHolder.add(portrait);
-  const catTitle = ui.txt(CX + 200, top + 256, catName(cat), 24, hex(rarity.color), true).setOrigin(0.5);
-  const catDetails = ui.txt(CX + 200, top + 284, `${RARITIES[BREEDS[cat.breed].rarity].name} breed · ${RARITIES[COATS[cat.coat].rarity].name} coat`, 15, MUTED).setOrigin(0.5);
-  const catProfit = ui.txt(CX + 200, top + 306, `This cat: +${catBonusPct(cat)} · Best: +${bestCatBonusPct(s)}`, 16, GOLD, true).setOrigin(0.5);
+  const catTitle = ui.txt(CX + 200, top + 244, catName(cat), 24, hex(rarity.color), true).setOrigin(0.5);
+  const catDetails = ui.txt(CX + 200, top + 271, `${RARITIES[BREEDS[cat.breed].rarity].name} breed · ${RARITIES[COATS[cat.coat].rarity].name} coat`, 15, MUTED).setOrigin(0.5);
+  const [catProfit] = [['This cat', catBonusPct(cat)], ['Best cat, always active', bestCatBonusPct(s)]].map(([label, bonus], k) => {
+    const x = CX + 20 + k * 186;
+    ui.rect(x + 87, top + 314, 174, 50, C.dark, 10);
+    ui.txt(x + 87, top + 302, label, 12, MUTED).setOrigin(0.5);
+    return ui.txt(x + 87, top + 322, `+${bonus}`, 18, k ? GOLD : '#ffffff', true).setOrigin(0.5);
+  });
   const slotLabels: Phaser.GameObjects.Text[] = [];
   const slotButtons: ReturnType<typeof ui.button>[] = [];
-  ui.own(game.add.rectangle(CX + 200, top + 330, 360, 1, 0xffffff, 0.15));
-  ui.txt(CX + 20, top + 346, 'Outfit', 16, '#ffffff', true).setOrigin(0, 0.5);
+  ui.txt(CX + 20, top + 360, 'Outfit', 16, '#ffffff', true).setOrigin(0, 0.5);
   // One tap takes everything off this cat.
-  const resetButton = ui.button(CX + 340, top + 346, 96, 24, 'Remove all', C.cardLight, () => {
+  const resetButton = ui.button(CX + 332, top + 360, 96, 24, 'Remove all', C.cardLight, () => {
     const selected = game.s.cats[game.selectedCat];
     for (const slot of SLOTS) selected[slot] = -1;
     game.save();
@@ -69,12 +73,12 @@ export function catteryView(game: GameScene) {
     if (game.s.favorite === game.selectedCat) game.sidebar.drawFavorite();
   }, 11, 'close');
   SLOTS.forEach((slot, k) => {
-    const y = top + 382 + k * 42;
-    ui.txt(CX + 20, y, SLOT_LABELS[slot], 15, MUTED, true).setOrigin(0, 0.5);
-    ui.rect(CX + 250, y, 200, 36, C.dark, 10);
+    const y = top + 392 + k * 40;
+    ui.txt(CX + 20, y, SLOT_LABELS[slot], 15, MUTED).setOrigin(0, 0.5);
+    ui.rect(CX + 250, y, 172, 34, C.dark, 10);
     slotLabels.push(ui.txt(CX + 250, y, '', 14, '#ffffff', true).setOrigin(0.5));
     for (const dir of [-1, 1] as const) {
-      const button = ui.button(CX + 250 + dir * 126, y, 40, 36, '', C.cardLight, () => {
+      const button = ui.button(CX + 250 + dir * 110, y, 40, 34, '', C.cardLight, () => {
         cycleAccessory(game.s, game.selectedCat, slot, dir);
         game.save();
         game.sfx.play('equip');
@@ -84,7 +88,7 @@ export function catteryView(game: GameScene) {
       slotButtons.push(button);
     }
   });
-  const favoriteButton = ui.button(CX + 200, top + 520, 260, 40, '', C.orange, () => {
+  const favoriteButton = ui.button(CX + 200, top + 522, 360, 38, '', C.orange, () => {
     game.s.favorite = game.selectedCat;
     game.save();
     game.sfx.play('favorite');
@@ -94,25 +98,25 @@ export function catteryView(game: GameScene) {
 
   // where cats come from
   const ax = CX + 416;
-  ui.box(ax, top, 632, 150);
+  ui.box(ax, top, 632, 118);
   ui.icon(ax + 32, top + 26, 13, 'house');
   ui.txt(ax + 52, top + 12, 'Finding Cats', 22, '#ffffff', true);
   ui.txt(ax + 612, top + 17, `Breeds ${breedsFound(s)}/${BREEDS.length} · Coats ${coatsFound(s)}/${COATS.length}`, 15, MUTED).setOrigin(1, 0);
   let ox = ax + 20;
-  for (const r of RARITIES) ox += ui.txt(ox, top + 46, `${r.name} ${r.weight}%`, 14, hex(r.color), true).width + 14;
-  ui.txt(ax + 20, top + 72, 'Buy mystery cats in the Cat Shop to fill the collection. Gold and blue cats are sold here for Golden Fish or Diamonds, which the Investors trade for.', 14, MUTED)
+  for (const r of RARITIES) ox += ui.txt(ox, top + 44, `${r.name} ${r.weight}%`, 14, hex(r.color), true).width + 14;
+  ui.txt(ax + 20, top + 69, 'Mystery cats come from the Cat Shop. Cats with a price tag are sold right here for Golden Fish or Diamonds, which the Investors trade for.', 14, MUTED)
     .setWordWrapWidth(592);
 
   // collection grid
-  ui.box(ax, top + 162, 632, 388);
+  ui.box(ax, top + 130, 632, 420);
   const discoveredCount = CAT_COUNT - undiscoveredCatCombos(s).length;
-  ui.txt(ax + 20, top + 172, `Collection (${discoveredCount}/${CAT_COUNT})`, 18, '#ffffff', true);
-  ui.txt(ax + 20, top + 193, 'Blue edge: Diamonds · Gold edge: Golden Fish · Dark: find it', 12, MUTED);
+  ui.txt(ax + 20, top + 140, `Collection  ${discoveredCount} / ${CAT_COUNT}`, 19, '#ffffff', true);
+  ui.txt(ax + 20, top + 166, 'Edges show rarity. Dark cats are still to be found.', 13, MUTED);
   const selectedCombo = s.cats[game.selectedCat];
   const selectedSlot = selectedCombo ? selectedCombo.breed * COATS.length + selectedCombo.coat : -1;
   let catPage = selectedSlot >= 0 ? Math.floor(selectedSlot / 28) : 0;
   const pageCount = Math.ceil(CAT_COUNT / 28);
-  const showPager = ui.pager(ax + 470, top + 188, 84, (dir) => {
+  const showPager = ui.pager(ax + 483, top + 162, 84, (dir) => {
     catPage = Math.min(pageCount - 1, Math.max(0, catPage + dir));
     refreshSelectedCat();
   });
@@ -123,12 +127,12 @@ export function catteryView(game: GameScene) {
     const c = index >= 0 ? s.cats[index] : undefined;
     const listing = c ? undefined : catListing(breed, coat);
     const k = slot % 28;
-    const cx = ax + 47 + (k % 7) * 89;
-    const cy = top + 250 + Math.floor(k / 7) * 84;
+    const cx = ax + 58 + (k % 7) * 86;
+    const cy = top + 234 + Math.floor(k / 7) * 88;
     const isCurrentPage = Math.floor(slot / 28) === catPage;
-    const card = ui.rect(cx, cy, 80, 76, C.dark, 12)
+    const card = ui.rect(cx, cy, 78, 80, C.dark, 12)
       .setVisible(isCurrentPage)
-      .setStrokeStyle(c ? (index === game.selectedCat ? 4 : 2) : 1, c ? (index === game.selectedCat ? C.orange : RARITIES[catRarity(c)].color) : C.grey);
+      .setStrokeStyle(c ? (index === game.selectedCat ? 3 : 1.5) : 1, c ? (index === game.selectedCat ? C.orange : RARITIES[catRarity(c)].color) : C.cardLight);
     if (listing) {
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => confirmListedCat(game, breed, coat, listing));
       if (!isCurrentPage) card.disableInteractive();
@@ -166,7 +170,7 @@ export function catteryView(game: GameScene) {
     catHalo.setFillStyle(selectedRarity.color, 0.12);
     catTitle.setText(catName(selected)).setColor(hex(selectedRarity.color));
     catDetails.setText(`${RARITIES[BREEDS[selected.breed].rarity].name} breed · ${RARITIES[COATS[selected.coat].rarity].name} coat`);
-    catProfit.setText(`This cat: +${catBonusPct(selected)} · Best: +${bestCatBonusPct(game.s)}`);
+    catProfit.setText(`+${catBonusPct(selected)}`);
     SLOTS.forEach((slot, k) => {
       const accessory = selected[slot];
       slotLabels[k].setText(accessory < 0 ? 'None' : ACCESSORIES[accessory].name);
@@ -197,7 +201,7 @@ export function catteryView(game: GameScene) {
       priceTag?.icon.setVisible(isCurrentPage);
       priceTag?.label.setVisible(isCurrentPage);
       const selectedCard = ownedCat !== undefined && index === game.selectedCat;
-      card.setStrokeStyle(selectedCard ? 4 : ownedCat || listing ? 2 : 1, selectedCard ? C.orange : ownedCat ? RARITIES[catRarity(ownedCat)].color : listing ? (listing.currency === 'fish' ? C.gold : C.diamond) : C.grey);
+      card.setStrokeStyle(selectedCard ? 3 : ownedCat ? 1.5 : 1, selectedCard ? C.orange : ownedCat ? RARITIES[catRarity(ownedCat)].color : C.cardLight);
     });
     showPager(catPage, pageCount);
   }

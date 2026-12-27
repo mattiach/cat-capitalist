@@ -1,3 +1,11 @@
+/* Ships with the game, so the desktop app looks right offline too. */
+@font-face {
+  font-family: Fredoka;
+  src: url('./fonts/fredoka-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+
 html,
 body {
   width: 100%;
@@ -14,4 +22,14 @@ body {
 
 canvas {
   display: block;
+}
+
+input::placeholder {
+  color: #a593bd;
+  opacity: 1;
+}
+
+input::selection {
+  background: #ffad55;
+  color: #1c1129;
 }
