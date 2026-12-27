@@ -40,6 +40,7 @@ src/
 │  ├─ unlocks.ts             Discovery state behind the NEW tags and sidebar stars
 │  ├─ tips.ts                Early-game hints, the free first manager and occasional hints
 │  ├─ victory.ts             What owning everything means
+│  ├─ notices.ts             Wording of merged notifications
 │  ├─ format.ts              Money / time / percent formatting
 │  ├─ check.ts               Assertion-based self-check of the rules
 │  └─ balance.ts             Bot-driven pacing report for every phase of the game
@@ -62,6 +63,7 @@ src/
    │  └─ idleCat.ts          Living portrait: breathing, blinks, cursor tracking, random expressions
    ├─ ui/
    │  ├─ Ui.ts               Widget toolkit: text, boxes, buttons, toasts, modal panels
+   │  ├─ skin.ts             Baked textures: soft shadows, light on surfaces, page background
    │  ├─ header.ts           Money, income, currency chips, buy-mode toggle
    │  ├─ sidebar.ts          Tab navigation with badges, favorite cat card
    │  ├─ catReveal.ts        Full-screen reveal shared by every single-cat unlock
@@ -288,14 +290,18 @@ sequenceDiagram
 
 | Method | Purpose |
 | --- | --- |
-| `txt`, `rect`, `box` | Text, rounded rectangles, cards with a drop shadow |
+| `txt`, `rect`, `box`, `disc` | Text, rounded rectangles, cards (soft shadow, light from above, hairline edge), round icon wells |
+| `bar` | Rounded progress bar; returns a 0-1 setter |
 | `tabular` | Text with fixed-width digits, so a fast-changing number (the header money) doesn't make its suffix wobble |
-| `button` | 3D-style button with press feedback and `setColor()` |
+| `button` | Button with hover and press feedback. Its label and control glyphs turn dark on bright fills and white on deep ones. `setColor(C.unavailable)` makes it a flat well (can't afford it), `setOwned()` a quiet green check |
 | `title` | Tab title plus right-aligned hint |
 | `floatText` | Short floating "+$123" feedback |
 | `newTag` | Small gold "NEW" pill for a freshly unlocked item |
-| `toast(message, kind, icon?, cue?)` | Game notification. `kind` picks the look (`info`, `tip`, `important`, `currency`, `cat`, `award`, `upgrade`, `music`, `rare`, `diamond`). `tip`, `important`, `rare` and `diamond` get the glowing center banner; the others stack on the right, three at a time. Extras queue, everything waits while a modal is open, and notifications never block clicks |
+| `toast(message, kind, icon?, cue?)` | Game notification. `kind` picks the look (`info`, `tip`, `important`, `currency`, `cat`, `award`, `upgrade`, `music`, `rare`, `diamond`). `tip`, `important`, `rare` and `diamond` get the center banner; the others stack on the right, three at a time. Extras queue, everything waits while a modal is open, and notifications never block clicks |
+| `notice(group, items, kind, icon?, cue?)` | Toast for events that come in bursts (level ups, upgrades, accessories, awards, fish, Diamonds). While one of the same group is on screen or in line, new events update it with a running total (`logic/notices.ts`) instead of queuing |
 | `openPanel` / `closePanel` | Modal dialog over a dimmed screen |
+| `dialog` | The raised surface used by modals and the tour |
+| `recolor(text, color)` | Exported helper for per-frame text colors: skips Phaser's full text redraw when nothing changed |
 | `within` / `own` | Route newly created objects into a container |
 
 **Rendering layers (depth):**
