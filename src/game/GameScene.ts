@@ -13,7 +13,7 @@ import type { State } from '../logic/state.ts';
 import { isVictory } from '../logic/victory.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.ts';
 import { drawWalkingCat } from './art/drawCat.ts';
-import { C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
+import { BLEED, C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
 import { MusicPlayer } from './music.ts';
 import { readSave, writeSave, SAVE_KEY } from './save.ts';
 import { Sfx } from './sfx.ts';
@@ -22,7 +22,8 @@ import { createHeader } from './ui/header.ts';
 import { showAccessoryTip } from './ui/accessoryTip.ts';
 import { showVictory } from './ui/victory.ts';
 import { showManagerIntro } from './ui/managerIntro.ts';
-import { createSidebar, type Sidebar } from './ui/sidebar.ts';
+import { createSidebar, tabRowY, type Sidebar } from './ui/sidebar.ts';
+import { backdrop } from './ui/skin.ts';
 import { Ui } from './ui/Ui.ts';
 import { createWindowControls } from './ui/windowControls.ts';
 import { TABS, type Tab } from './views/index.ts';
@@ -62,11 +63,13 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     const camera = this.cameras.main;
+    const page = backdrop(this);
     let sharpenTimer: Phaser.Time.TimerEvent | undefined;
     const resizeCamera = () => {
       const { width, height } = this.scale.gameSize;
       camera.setZoom(Math.min(width / VIEW_W, height / VIEW_H));
       camera.centerOn(VIEW_W / 2, VIEW_H / 2);
+      page.setDisplaySize(width / camera.zoom, height / camera.zoom);
       // Re-rasterize text once the window settles, not on every step of a drag.
       sharpenTimer?.remove();
       sharpenTimer = this.time.delayedCall(150, () => this.sharpenText(this.children.list));
@@ -92,9 +95,11 @@ export class GameScene extends Phaser.Scene {
     this.ui = new Ui(this, this.sfx);
     const offline = this.catchUp();
 
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.bg);
-    for (let i = 0; i < 40; i++) {
-      this.ui.icon(CX + Math.random() * (VIEW_W - CX), Math.random() * VIEW_H, 18, 'paw').setAlpha(0.04).setAngle(Math.random() * 360);
+    // A trail of paw prints, stepping left and right like a cat that walked across the page.
+    for (let row = 0; row < 6; row++) {
+      for (let k = 0; k < 9; k++) {
+        this.ui.icon(CX + 30 + k * 126 + (row % 2) * 63, 150 + row * 106 + (k % 2) * 26, 15, 'paw').setAlpha(0.035).setAngle(k % 2 ? 78 : 102);
+      }
     }
     this.sidebar = createSidebar(this);
     this.refreshHeader = createHeader(this);
@@ -182,15 +187,22 @@ export class GameScene extends Phaser.Scene {
     if (tab === 'investors' && !investorsOpen(this.s)) return;
     if ((tab === 'boutique' || tab === 'awards') && !this.hasManager()) return;
     if (tab === 'cattery') this.dismissAccessoryTip();
-    if (tab !== this.tab) this.freshUnlocks.clear();
+    const arriving = tab !== this.tab;
+    if (arriving) this.freshUnlocks.clear();
     this.tab = tab;
     this.refreshUnlocks();
     this.music.sync(this.s); // never restarts a loaded track, and picks up imported or new saves
     this.sfx.sync(this.s);
+    if (this.view) this.tweens.killTweensOf(this.view);
     this.view?.destroy();
     this.view = this.add.container(0, 0);
     const update = this.ui.within(this.view, () => TABS.find((t) => t.id === tab)!.view(this));
     this.viewUpdate = typeof update === 'function' ? update : undefined;
+    // The page settles in as one piece; rebuilding the open tab stays instant.
+    if (arriving && !this.ui.reduceMotion) {
+      this.view.setAlpha(0).setY(8);
+      this.tweens.add({ targets: this.view, alpha: 1, y: 0, duration: 180, ease: 'Quart.Out' });
+    }
     if (tab === 'heaven' && !this.s.heavenTourComplete) this.startTour('heaven');
   }
 
@@ -289,26 +301,27 @@ export class GameScene extends Phaser.Scene {
       this.tourLayer?.destroy();
       this.tourLayer = this.add.container(0, 0).setDepth(20);
       const focus = isHome
-        ? step === 1 ? { x: 208, y: 100, w: 532, h: 128 } : step === 2 ? { x: 10, y: 90, w: 180, h: 34 } : undefined
-        : step === 0 ? { x: 890, y: 14, w: 198, h: 44 } : { x: 600, y: 588, w: 280, h: 60 };
+        ? step === 1 ? { x: 208, y: 100, w: 532, h: 128 } : step === 2 ? { x: 10, y: tabRowY('managers') - 17, w: 180, h: 34 } : undefined
+        : step === 0 ? { x: 890, y: 26, w: 198, h: 44 } : { x: 600, y: 588, w: 280, h: 60 };
       this.ui.within(this.tourLayer, () => {
         if (focus) {
-          this.ui.rect(VIEW_W / 2, focus.y / 2, VIEW_W, focus.y, 0x08050d, 0, 0.76);
-          this.ui.rect(VIEW_W / 2, (focus.y + focus.h + VIEW_H) / 2, VIEW_W, VIEW_H - focus.y - focus.h, 0x08050d, 0, 0.76);
-          this.ui.rect(focus.x / 2, focus.y + focus.h / 2, focus.x, focus.h, 0x08050d, 0, 0.76);
-          this.ui.rect((focus.x + focus.w + VIEW_W) / 2, focus.y + focus.h / 2, VIEW_W - focus.x - focus.w, focus.h, 0x08050d, 0, 0.76);
+          const shade = (left: number, top: number, right: number, bottom: number) =>
+            this.ui.rect((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, C.scrim, 0, 0.76);
+          shade(-BLEED, -BLEED, VIEW_W + BLEED, focus.y);
+          shade(-BLEED, focus.y + focus.h, VIEW_W + BLEED, VIEW_H + BLEED);
+          shade(-BLEED, focus.y, focus.x, focus.y + focus.h);
+          shade(focus.x + focus.w, focus.y, VIEW_W + BLEED, focus.y + focus.h);
           this.ui.rect(focus.x + focus.w / 2, focus.y + focus.h / 2, focus.w + 8, focus.h + 8, C.gold, 12, 0)
             .setStrokeStyle(3, C.gold, 1);
         } else {
-          this.ui.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x08050d, 0, 0.76);
+          this.ui.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W + BLEED * 2, VIEW_H + BLEED * 2, C.scrim, 0, 0.76);
         }
         const w = focus ? 480 : 760;
         const h = 244;
         const x = focus ? (focus.x < 200 ? 450 : 990) : VIEW_W / 2;
         const y = focus ? (step === 2 && isHome ? 214 : step === 1 && isHome ? 164 : 350) : VIEW_H / 2;
-        this.ui.rect(x, y + 5, w, h, 0x000000, 20, 0.35);
-        this.ui.rect(x, y, w, h, C.card, 20).setStrokeStyle(2, C.orange, 1);
-        this.ui.iconText(x, y - 78, steps[step][0], 16, steps[step][1], 25, '#ffad55', true);
+        this.ui.dialog(x, y, w, h);
+        this.ui.iconText(x, y - 78, steps[step][0], 16, steps[step][1], 25, '#ffffff', true);
         this.ui.txt(x, y - 20, steps[step][2], 17, '#ffffff').setOrigin(0.5)
           .setWordWrapWidth(w - 48).setAlign('center');
         const nextButton = this.ui.button(x + 105, y + 78, 180, 44, '', C.green, () => {
@@ -400,13 +413,16 @@ export class GameScene extends Phaser.Scene {
   private awardTick() {
     this.earlyTips();
     if (this.s.foundFish) {
-      this.ui.toast(`Lucky find: +${this.s.foundFish} Golden Fish!`, 'currency', 'fish');
+      this.ui.notice('fish', [{ name: 'Lucky find', amount: this.s.foundFish }], 'currency', 'fish');
       this.s.foundFish = 0;
     }
     const got = checkAwards(this.s);
     this.refreshUnlocks();
     if (got.length) this.save();
-    got.forEach((a) => this.ui.toast(`${a.name}  +${a.fish} Fish`, a.fish >= 50 ? 'rare' : 'award', a.icon));
+    for (const kind of ['rare', 'award'] as const) {
+      const awards = got.filter((a) => (a.fish >= 50 ? 'rare' : 'award') === kind);
+      this.ui.notice('award', awards.map((a) => ({ name: a.name, amount: a.fish })), kind, awards[0]?.icon);
+    }
     if (got.length && this.tab === 'awards') this.rebuild();
     if (!this.s.victoryShown && !this.touring && isVictory(this.s)) showVictory(this);
   }
