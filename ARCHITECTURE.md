@@ -487,8 +487,8 @@ The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/
 | Mid | Ascending possible around 3 h, $1 T around 4 h, first ascension around 5.5 h |
 | Mid-late | All ten businesses around 8 h, three ascensions around 10 h, $1 Qa around 12 h |
 | Late | The first six permanent upgrades around 8 h, five ascensions around 13 h, $1 Qi around 16 h, ten ascensions around 16.5 h |
-| Prestige | Every permanent upgrade around 32 h |
-| End | 1000 Angel Cats around 40 h and the victory screen around 56 h for the bot, 80-120 h for a player |
+| Prestige | Every permanent upgrade around 25 h |
+| End | 1000 Angel Cats around 32 h and the victory screen around 43 h for the bot, so roughly 65-85 h for a player |
 
 Run the report after changing any price or revenue in `logic/data/`.
 
