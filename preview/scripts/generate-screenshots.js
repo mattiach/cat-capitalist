@@ -115,7 +115,7 @@ const SHOTS = {
       ],
       favorite: 2, permanentUpgrades: flags(PERMANENT_UPGRADES, (k) => k < 3), superManagers: flags(Array(10).fill(), (k) => k < 1),
     }),
-    clicks: [[100, 377], [861, 479]], wait: 4500, seed: 4,
+    clicks: [[100, 377], [811, 282]], wait: 4500, seed: 4,
   },
   boutique: {
     save: () => save({
