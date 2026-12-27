@@ -1,4 +1,5 @@
 import { fmt, fmtDuration } from '../../logic/format.ts';
+import type { Cat } from '../../logic/state.ts';
 import { drawIcon } from '../art/icons.ts';
 import { C, GOLD, MUTED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
@@ -13,11 +14,13 @@ const AMOUNT_Y = TOP + 184;
 /** Where the header shows the money. */
 const PURSE = { x: 270, y: 34 };
 
-/** The player's cat, with up to two of the managers who did the work beside it: the most senior ones. */
+const bare = (cat: Cat): Cat => ({ ...cat, head: -1, face: -1, neck: -1 });
+
+/** The player's cat, with up to two of the managers who did the work beside it: the most senior ones. Nobody dresses up for a nap. */
 function team(game: GameScene) {
   const { s } = game;
-  const hired = s.biz.flatMap((b, i) => (b.manager ? [MANAGER_LOOKS[i]] : [])).slice(-2);
-  const you = { cat: s.cats[s.favorite] ?? s.cats[0], r: 50 };
+  const hired = s.biz.flatMap((b, i) => (b.manager ? [bare(MANAGER_LOOKS[i])] : [])).slice(-2);
+  const you = { cat: bare(s.cats[s.favorite] ?? s.cats[0]), r: 50 };
   if (!hired.length) return [{ ...you, x: 0 }];
   if (hired.length === 1) return [{ ...you, x: -56 }, { cat: hired[0], r: 42, x: 62 }];
   return [{ ...you, x: 0 }, { cat: hired[0], r: 42, x: -134 }, { cat: hired[1], r: 42, x: 134 }];
