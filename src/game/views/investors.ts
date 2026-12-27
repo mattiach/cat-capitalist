@@ -4,8 +4,9 @@ import { collectInvestment, investAll, investorProfit, investorReturn, investorS
 import type { State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
-import { BUY_ALL_X, C, CX, CY, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
+import { BUY_ALL_X, C, CX, CY, EDGE, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
+import { recolor } from '../ui/Ui.ts';
 
 const H = 470;
 /** What collecting pays, as an icon, a label and its color. */
@@ -24,7 +25,7 @@ function confirmInvestment(game: GameScene, investor: Investor) {
   const top = VIEW_H / 2 - H / 2;
   const cx = VIEW_W / 2;
   ui.openPanel(investor.name, investor.description, H, () => {
-    ui.rect(cx, top + 165, 130, 130, C.dark, 65);
+    ui.disc(cx, top + 165, 65);
     ui.own(drawCat(game, cx, top + 168, 50, investor.look));
     const get = payout(game.s, investor);
     const rows = [
@@ -79,8 +80,8 @@ export function investorsView(game: GameScene) {
     ui.icon(x + 144, y + 84, 8, get.icon);
     fit(ui.txt(x + 158, y + 84, get.text, 14, get.color, true).setOrigin(0, 0.5));
     fit(ui.txt(x + 96, y + 106, `${investor.minutes} min · ${investor.cooldownMinutes ? `${investor.cooldownMinutes} min cooldown` : 'no cooldown'}`, 12, MUTED).setOrigin(0, 0.5));
-    const status = ui.txt(x + 425, y + 22, '', 13, MUTED, true).setOrigin(0.5);
-    ui.rect(x + 425, y + 44, 150, 10, C.dark, 5);
+    const status = ui.txt(x + 425, y + 22, '', 13, MUTED).setOrigin(0.5);
+    const track = ui.rect(x + 425, y + 44, 150, 8, C.dark, 4);
     const bar = ui.own(game.add.graphics());
     const btn = ui.button(x + 425, y + 86, 150, 38, '', C.green, () => {
       const now = Date.now();
@@ -96,25 +97,28 @@ export function investorsView(game: GameScene) {
         else ui.toast(`${investor.name} paid ${get.text}`, 'currency', get.icon, investor.trade ? 'fish' : 'collect', undefined, CY + 60);
       }
     }, 15);
-    return { investor, x, y, card, status, bar, btn };
+    return { investor, x, y, card, status, track, bar, btn };
   });
 
   return () => {
     const now = Date.now();
-    cards.forEach(({ investor, x, y, card, status, bar, btn }) => {
+    cards.forEach(({ investor, x, y, card, status, track, bar, btn }) => {
       const state = investorStatus(game.s, investor.id, now);
       const left = investorTimeLeft(game.s, investor.id, now);
       const affordable = game.s.money >= investor.cost;
-      status.setText(STATUS_LABEL[state]).setColor(state === 'ready' ? GOLD : MUTED);
-      if (state === 'ready') card.setStrokeStyle(3, C.gold);
-      else card.setStrokeStyle(1, 0xffffff, 0.08);
+      recolor(status, state === 'ready' ? GOLD : MUTED).setText(STATUS_LABEL[state]);
+      if (state === 'ready') card.setStrokeStyle(2, C.gold);
+      else card.setStrokeStyle(1, 0xffffff, EDGE);
+      // Nothing under way, nothing to measure: the status then sits right above its button.
+      track.setVisible(state !== 'available');
+      status.setY(state === 'available' ? y + 44 : y + 22);
       bar.clear();
       const total = state === 'investing' ? investor.minutes * 60 : state === 'cooldown' ? investor.cooldownMinutes * 60 : 0;
       const filled = state === 'ready' ? 1 : total ? (state === 'investing' ? 1 - left / total : left / total) : 0;
-      if (filled * 150 >= 1) bar.fillStyle(state === 'cooldown' ? C.grey : state === 'ready' ? C.gold : C.pink).fillRoundedRect(x + 350, y + 39, filled * 150, 10, Math.min(5, filled * 75));
+      if (filled * 150 >= 1) bar.fillStyle(state === 'cooldown' ? C.grey : state === 'ready' ? C.gold : C.pink).fillRoundedRect(x + 350, y + 40, filled * 150, 8, Math.min(4, filled * 75));
       btn.setLabel(state === 'available' ? (investor.trade ? 'Trade' : 'Invest') : state === 'ready' ? 'Collect' : fmtTime(left));
       btn.setDisabled(state === 'investing' || state === 'cooldown');
-      btn.setColor(state === 'ready' ? C.gold : state === 'available' && affordable ? C.green : C.grey);
+      btn.setColor(state === 'ready' ? C.gold : state === 'available' && affordable ? C.green : C.unavailable);
     });
   };
 }
