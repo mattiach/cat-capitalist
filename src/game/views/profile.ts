@@ -222,8 +222,9 @@ export function profileView(game: GameScene) {
   const redeemed = CHEATS.filter((cheat) => game.s.redeemedCheats.includes(cheat.code)).length;
   ui.box(SIDE_X, lowerTop, SIDE_W, lowerH);
   ui.txt(SIDE_X + 20, lowerTop + 14, 'Cheats', 19, '#ffffff', true);
-  ui.txt(SIDE_X + 20, lowerTop + 42, `${redeemed} of ${CHEATS.length} codes redeemed`, 14, MUTED);
-  CHEATS.forEach((_, k) => ui.own(game.add.circle(SIDE_X + SIDE_W - 26 - (CHEATS.length - 1 - k) * 18, lowerTop + 28, 5, k < redeemed ? C.green : C.dark)));
+  ui.txt(SIDE_X + 20, lowerTop + 42, redeemed ? `${redeemed} of ${CHEATS.length} codes redeemed` : 'No codes redeemed yet', 14, MUTED);
+  // The counter waits for the first code, so it doesn't give away that there are more.
+  if (redeemed) CHEATS.forEach((_, k) => ui.own(game.add.circle(SIDE_X + SIDE_W - 26 - (CHEATS.length - 1 - k) * 18, lowerTop + 28, 5, k < redeemed ? C.green : C.dark)));
   actionTile(game, SIDE_X + 16, tileY, SIDE_W - 32, 'gamepad', 'Enter a code', 'Claim one-time rewards', C.orange, () => game.show('cheats'));
 
   return () => updates.forEach((update) => update());
