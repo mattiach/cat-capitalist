@@ -1,7 +1,7 @@
 import { breedsFound, catRarity, diamondCat, fishCat, TOTAL_CAT_COMBINATIONS } from './collection.ts';
 import { ownsEveryAccessory } from './data/accessories.ts';
 import { BREEDS } from './data/cats.ts';
-import { SUPER_MANAGERS } from './data/superManagers.ts';
+import { SUPER_MANAGERS, TUNA_CANNERY } from './data/superManagers.ts';
 import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
 import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import type { IconName } from './data/iconNames.ts';
@@ -65,7 +65,7 @@ export const AWARDS: Award[] = [
   { name: 'Lucky Paws', icon: 'paw', desc: 'Catch your first stray cat', fish: 5, group: 'Collection', check: (s) => s.strays >= 1 },
   { name: 'Mystery Box', icon: 'box', desc: 'Buy a cat in the Cat Shop', fish: 10, group: 'Collection', check: (s) => s.catShopPurchases >= 1 },
   // Mid game
-  { name: 'Tuna Magnate', icon: 'fish', desc: 'Own 200 Tuna Canneries', fish: 15, group: 'Empire', check: (s) => s.biz[1].owned >= 200 },
+  { name: 'Tuna Magnate', icon: 'fish', desc: 'Own 200 Tuna Canneries', fish: 15, group: 'Empire', check: (s) => s.biz[TUNA_CANNERY].owned >= 200 },
   { name: 'Super Boss', icon: 'royalCrown', desc: 'Hire your first super manager', fish: 15, group: 'Empire', check: (s) => s.superManagers.some(Boolean) },
   { name: 'Cat Dozen', icon: 'catLove', desc: 'Own 12 cats', fish: 20, group: 'Collection', check: (s) => s.cats.length >= 12 },
   { name: 'Fashion Week', icon: 'shoppingBag', desc: 'Own 25 accessories', fish: 20, group: 'Collection', check: (s) => count(s.accessories) >= 25 },

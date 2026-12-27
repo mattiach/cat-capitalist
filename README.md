@@ -61,8 +61,9 @@ The game opens in its own fullscreen window. Press **F11** to switch to a resiza
 | `pnpm dev:web`              | Runs the browser version with hot reload                      |
 | `pnpm build:desktop`        | Builds the desktop executable and installers                  |
 | `pnpm build`                | Type-checks and builds the web version to `dist/`             |
-| `node src/logic/check.ts`   | Runs the game-rules self-check                                |
-| `node src/logic/balance.ts` | Checks the pacing of every game phase with a simulated player |
+| `pnpm check`                | Type-checks, runs the game-rules tests, compares the versions |
+| `pnpm test`                 | Runs the game-rules tests only                                |
+| `pnpm check:balance`        | Checks the pacing of every game phase with a simulated player |
 | `pnpm version:bump`         | Bumps the patch version and stages the files that carry it    |
 | `pnpm update:app-version`   | Bumps the version everywhere (`major`, `minor` or `patch`)    |
 | `pnpm update:tauri-version` | Copies the `package.json` version to Tauri and Cargo          |
