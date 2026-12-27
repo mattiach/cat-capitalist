@@ -67,7 +67,8 @@ src/
    │  ├─ skin.ts             Baked textures: soft shadows, light on surfaces, page background
    │  ├─ header.ts           Money, income, currency chips, buy-mode toggle
    │  ├─ sidebar.ts          Tab navigation with badges, favorite cat card
-   │  ├─ catReveal.ts        Full-screen reveal shared by every single-cat unlock
+   │  ├─ catReveal.ts        Reveal shared by every single-cat unlock: the cat jumps out of a cardboard box
+   │  ├─ catStage.ts         Dark stage lit in a cat's rarity color, with the rarity's name on its edge
    │  ├─ accessoryTip.ts     First-accessory hint pointing at the Cat Lounge
    │  ├─ managerIntro.ts     Manager and super manager looks and hiring intros
    │  ├─ peekingCat.ts       Living cat looking over the edge of a card, paws on top
@@ -307,6 +308,7 @@ sequenceDiagram
 | `dialog` | The raised surface used by modals and the tour |
 | `recolor(text, color)` | Exported helper for per-frame text colors: skips Phaser's full text redraw when nothing changed |
 | `holdToasts(held)` | Keeps notifications in line while something other than a modal covers the page |
+| `turnPage(layer, dir, column, draw)` | Page change of every paginated list: the old page slips away, the new one comes in column by column from the side the player is heading to |
 | `within` / `own` | Route newly created objects into a container |
 
 **Rendering layers (depth):**
@@ -514,7 +516,7 @@ Gifts and the MEOW cheat never hand out the Diamond-related items.
 
 ### Awards
 
-58 awards grouped by theme over four pages: Earnings, Empire, Collection, Prestige and Diamonds. The Diamond awards (find 1, 5, 10, 50 and 100) count every Diamond ever received, spent or not.
+58 awards, one page per theme with its own tab: Earnings, Empire, Collection, Prestige and Diamonds. The Diamond awards (find 1, 5, 10, 50 and 100) count every Diamond ever received, spent or not.
 
 ### Stray cats
 
@@ -619,7 +621,7 @@ An item counts as unlocked when its tab opens, its requirements are met, or its 
 | --- | --- | --- |
 | A breed or coat | `logic/data/cats.ts` | Every rarity must keep at least one breed and one coat (the roll picks a rarity first). New looks go in `art/drawCat.ts`. |
 | An accessory | `logic/data/accessories.ts` | The Boutique pages automatically and sorts by price; a `diamondCost` puts the item in the Diamond collection. |
-| An award | `logic/awards.ts` | Give it a `group`. The Awards tab sorts by group and pages automatically. |
+| An award | `logic/awards.ts` | Give it a `group`. Each group is one page of the Awards tab, which has room for 18. |
 | An upgrade | `logic/data/upgrades.ts` | The Fur Emporium lists every unbought one, cheapest first, and pages automatically. |
 | A business | `logic/data/businesses.ts` | ⚠️ `load()` rejects saves whose `biz` length differs from `BUSINESSES`, so this needs a save migration or old saves restart. The Businesses tab is laid out for 10 cards (2×5). Also add a look to `MANAGER_LOOKS` and `SUPER_LOOKS` in `ui/managerIntro.ts` and an entry to `SUPER_MANAGERS`. Some awards reference businesses by index. |
 | A permanent upgrade | `logic/data/permanentUpgrades.ts` | The Forever list pages automatically, cheapest first. Its effect goes in the rule it changes. |
