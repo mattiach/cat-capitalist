@@ -26,11 +26,11 @@ export function awardsView(game: GameScene) {
         const y = ROW_TOP + Math.floor(n / 4) * 124;
         const done = s.awards[k];
         const card = ui.box(x, y, 256, 112);
-        if (done) card.setStrokeStyle(3, a.group === 'Diamonds' ? C.diamond : C.gold);
-        ui.rect(x + 36, y + 56, 52, 52, C.dark, 26);
+        if (done) card.setStrokeStyle(1.5, a.group === 'Diamonds' ? C.diamond : C.gold, 0.75);
+        ui.disc(x + 36, y + 56, 26);
         if (done) ui.icon(x + 36, y + 56, 19, a.icon);
-        else ui.icon(x + 36, y + 56, 14, 'lock').setAlpha(0.6);
-        ui.txt(x + 70, y + 12, a.name, 16, done ? GOLD : '#ffffff', true);
+        else ui.icon(x + 36, y + 56, 13, 'lock').setAlpha(0.4);
+        ui.txt(x + 70, y + 12, a.name, 16, done ? '#ffffff' : MUTED, true);
         ui.txt(x + 70, y + 36, a.desc, 13, MUTED).setWordWrapWidth(176);
         ui.icon(x + 79, y + 93, 8, 'fish');
         ui.txt(x + 92, y + 84, `${a.fish}${done ? '  claimed' : ''}`, 13, GOLD, true);
