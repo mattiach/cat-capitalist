@@ -1,26 +1,28 @@
 import Phaser from 'phaser';
-import { hex, luma, shade } from '../art/color.ts';
+import { hex, luma, mix } from '../art/color.ts';
+import { noticeText, type NoticeGroup, type NoticeItem } from '../../logic/notices.ts';
 import { drawIcon, type IconName } from '../art/icons.ts';
-import { C, CX, CY, FONT, MUTED, RED, ROW_H, ROW_W, textRes, VIEW_H, VIEW_W } from '../constants.ts';
+import { BLEED, BOLD, C, CX, CY, EDGE, FONT, MUTED, RED, ROW_H, ROW_W, textRes, VIEW_H, VIEW_W } from '../constants.ts';
 import type { Sfx } from '../sfx.ts';
 import type { Cue } from '../sfxCues.ts';
+import { sheen, softShadow } from './skin.ts';
 
 export type ToastKind = 'info' | 'tip' | 'hint' | 'important' | 'currency' | 'cat' | 'award' | 'upgrade' | 'music' | 'rare' | 'diamond';
 
-/** Look and sound of each notification. `big` ones get the center-stage banner, glow and sparkles. */
+/** Look and sound of each notification. `big` ones get the center-stage banner and sparkles. */
 const TOASTS: Record<ToastKind, { title: string; icon: IconName; color: number; cue: Cue; big?: boolean }> = {
-  info: { title: 'MEOW!', icon: 'paw', color: C.orange, cue: 'notify' },
-  currency: { title: 'PAYDAY', icon: 'coin', color: C.green, cue: 'coin' },
-  cat: { title: 'CAT NEWS', icon: 'catFace', color: C.pink, cue: 'stray' },
-  award: { title: 'AWARD UNLOCKED', icon: 'trophy', color: C.gold, cue: 'award' },
-  upgrade: { title: 'UPGRADE', icon: 'arrowUp', color: 0x4da3ff, cue: 'purchase' },
-  music: { title: 'MUSIC', icon: 'note', color: 0xb06bff, cue: 'select' },
-  tip: { title: 'CAT TIP', icon: 'paw', color: C.orange, cue: 'notify', big: true },
+  info: { title: 'Meow!', icon: 'paw', color: C.orange, cue: 'notify' },
+  currency: { title: 'Payday', icon: 'coin', color: C.green, cue: 'coin' },
+  cat: { title: 'Cat news', icon: 'catFace', color: C.pink, cue: 'stray' },
+  award: { title: 'Award unlocked', icon: 'trophy', color: C.gold, cue: 'award' },
+  upgrade: { title: 'Upgrade', icon: 'arrowUp', color: 0x4da3ff, cue: 'purchase' },
+  music: { title: 'Music', icon: 'note', color: 0xb06bff, cue: 'select' },
+  tip: { title: 'Cat tip', icon: 'paw', color: C.orange, cue: 'notify', big: true },
   /** The quiet kind of tip: a card on the side, never the banner. */
-  hint: { title: 'CAT TIP', icon: 'paw', color: C.orange, cue: 'notify' },
-  important: { title: 'IMPORTANT', icon: 'star', color: C.gold, cue: 'rare', big: true },
-  rare: { title: 'RARE REWARD', icon: 'star', color: C.gold, cue: 'rare', big: true },
-  diamond: { title: 'DIAMOND!', icon: 'diamond', color: C.diamond, cue: 'diamond', big: true },
+  hint: { title: 'Cat tip', icon: 'paw', color: C.orange, cue: 'notify' },
+  important: { title: 'Important', icon: 'star', color: C.gold, cue: 'rare', big: true },
+  rare: { title: 'Rare reward', icon: 'star', color: C.gold, cue: 'rare', big: true },
+  diamond: { title: 'Diamond!', icon: 'diamond', color: C.diamond, cue: 'diamond', big: true },
 };
 const MAX_TOASTS = 3;
 const TOAST_TOP = 104;
@@ -29,8 +31,25 @@ const TOAST_GAP = 10;
 
 /** A named icon, or a function drawing a custom one of radius r at (x, y). */
 export type ToastIcon = IconName | ((x: number, y: number, r: number) => Phaser.GameObjects.Container);
-type ToastRequest = { message: string; kind: ToastKind; icon?: ToastIcon; cue?: Cue; count?: number; right?: number; top?: number };
-type ToastCard = { box: Phaser.GameObjects.Container; h: number; right: number; top: number };
+type ToastRequest = { message: string; kind: ToastKind; icon?: ToastIcon; cue?: Cue; count?: number; right?: number; top?: number; group?: NoticeGroup; items?: NoticeItem[] };
+type ToastCard = { request: ToastRequest; box: Phaser.GameObjects.Container; emoji: Phaser.GameObjects.Container; h: number; right: number; top: number };
+
+const sameGroup = (a: ToastRequest, b: ToastRequest) => a.group !== undefined && a.group === b.group && a.kind === b.kind;
+/** Folds `more` into `request`, which then sums up both. One icon can't stand for several things, so the kind's own takes over. */
+function mergeToast(request: ToastRequest, more: ToastRequest) {
+  request.items = [...request.items!, ...more.items!];
+  request.message = noticeText(request.group!, request.items);
+  request.icon = undefined;
+}
+
+/** Colors a text only when that changes something: Phaser redraws the whole text on every call, and views refresh each frame. */
+export function recolor(text: Phaser.GameObjects.Text, color: string) {
+  if (text.style.color !== color) text.setColor(color);
+  return text;
+}
+
+/** Label of a button that can't be used yet; MUTED as a number. */
+const MUTED_INK = parseInt(MUTED.slice(1), 16);
 
 export type Button = {
   bg: Phaser.GameObjects.Rectangle;
@@ -38,6 +57,8 @@ export type Button = {
   setColor: (c: number) => void;
   setDisabled: (disabled: boolean) => void;
   setVisible: (visible: boolean) => void;
+  /** Turns the button into a quiet label for something already bought: nothing left to press here. */
+  setOwned: (label: string) => void;
   /** Sets the text and an optional icon beside it (or alone, with empty text), centered together. */
   setLabel: (label: string, icon?: IconName, iconAfter?: boolean) => void;
 };
@@ -46,13 +67,13 @@ export type Button = {
 export class Ui {
   private readonly scene: Phaser.Scene;
   private readonly sfx: Sfx;
-  private readonly reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  readonly reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private into?: Phaser.GameObjects.Container;
   private panel?: Phaser.GameObjects.Container;
   get hasPanel() { return !!this.panel; }
   private toastQueue: ToastRequest[] = [];
   private toastCards: ToastCard[] = [];
-  private bannerUp = false;
+  private banner?: { request: ToastRequest; remove: () => void };
 
   constructor(scene: Phaser.Scene, sfx: Sfx) {
     this.scene = scene;
@@ -75,7 +96,7 @@ export class Ui {
   }
 
   txt(x: number, y: number, text: string, size = 18, color = '#ffffff', bold = false) {
-    const style = { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : '', resolution: textRes(this.scene), padding: { y: 3 } };
+    const style = { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: bold ? BOLD : '', resolution: textRes(this.scene), padding: { y: 3 } };
     return this.own(this.scene.add.text(x, y, text, style));
   }
 
@@ -115,35 +136,67 @@ export class Ui {
     return this.own(radius ? r.setRounded(radius) : r);
   }
 
-  /** Card with a soft drop shadow; (x, y) is the top-left corner. */
-  box(x: number, y: number, w: number, h: number, color = C.card, radius = 14) {
-    const shadow = this.rect(x + w / 2, y + h / 2 + 4, w, h, 0x000000, radius, 0.25);
-    const panel = this.rect(x + w / 2, y + h / 2, w, h, color, radius).setStrokeStyle(1, 0xffffff, 0.08);
-    if (!this.reduceMotion) {
-      shadow.setAlpha(0).setScale(0.97);
-      panel.setAlpha(0).setScale(0.97);
-      this.scene.tweens.add({ targets: [shadow, panel], alpha: 1, scale: 1, duration: 180, ease: 'Back.Out' });
-    }
+  /** Card: soft drop shadow, light from above, hairline edge. (x, y) is the top-left corner. */
+  box(x: number, y: number, w: number, h: number, color = C.card) {
+    this.own(softShadow(this.scene, x + w / 2, y + h / 2, w, h, 'card'));
+    const panel = this.rect(x + w / 2, y + h / 2, w, h, color, 14).setStrokeStyle(1, 0xffffff, EDGE);
+    this.own(sheen(this.scene, x + w / 2, y + h / 2, w, h, 14, 0.055));
     return panel;
   }
 
+  /** Round well that holds an item's icon or portrait. */
+  disc(x: number, y: number, r: number, edge?: number) {
+    const circle = this.own(this.scene.add.circle(x, y, r, C.dark));
+    return edge === undefined ? circle : circle.setStrokeStyle(2, edge);
+  }
+
   button(x: number, y: number, w: number, h: number, label: string, color: number, onClick: () => void, size = 17, startIcon?: IconName): Button {
-    const shadow = this.rect(x, y + 4, w, h, shade(color, 0.6), 10);
+    const shadow = this.own(softShadow(this.scene, x, y, w, h, 'button'));
     const bg = this.rect(x, y, w, h, color, 10).setInteractive({ useHandCursor: true });
-    const buttonTextColor = (fill: number) => luma(fill) >= 0.68 ? hex(C.dark) : '#ffffff';
-    const text = this.txt(x, y, label, size, buttonTextColor(color), true).setOrigin(0.5);
+    const light = this.own(sheen(this.scene, x, y, w, h, 10, 0.16));
+    const text = this.txt(x, y, label, size, '#ffffff', true).setOrigin(0.5);
+    let fill = color;
     let disabled = false;
+    let owned = false;
+    let hovered = false;
+    let visible = true;
     let iconName: IconName | undefined;
     let icon: Phaser.GameObjects.Container | undefined;
+    let iconInk = 0xffffff;
     const iconRadius = Math.min(size * 0.62, h * 0.34);
-    const scaleAll = (value: number) => [bg, shadow, text, icon].forEach((part) => part?.setScale(value));
+    /** Dark on bright fills, white on deep ones, so every label stays readable. */
+    const ink = () => owned ? C.green : fill === C.unavailable ? MUTED_INK : luma(fill) >= 0.5 ? C.dark : 0xffffff;
+    const scaleAll = (value: number) => {
+      [bg, shadow, text, icon].forEach((part) => part?.setScale(value));
+      light.setScale(value / 3);
+    };
+    const drawGlyph = () => {
+      const at = icon?.x ?? x;
+      icon?.destroy();
+      iconInk = ink();
+      icon = iconName && drawIcon(this.scene, at, y, iconRadius, iconName, iconInk);
+      if (icon) bg.parentContainer?.add(icon);
+    };
+    /** The look follows from the state above; every setter ends here. */
+    const paint = () => {
+      // Flat things don't invite a click: bought, disabled and unaffordable buttons lose shadow and light.
+      const flat = owned || disabled || fill === C.unavailable;
+      bg.setFillStyle(owned ? C.dark : fill, owned ? 0.55 : 1);
+      shadow.setVisible(visible && !flat);
+      light.setVisible(visible && !flat);
+      if (hovered && !disabled) bg.setStrokeStyle(2, 0xffffff, 0.4);
+      else if (flat && !owned) bg.setStrokeStyle(1, 0xffffff, EDGE);
+      else bg.setStrokeStyle();
+      text.setColor(hex(ink())).setAlpha(disabled && !owned ? 0.7 : 1);
+      if (icon && iconInk !== ink()) drawGlyph();
+      icon?.setAlpha(disabled && !owned ? 0.7 : 1).setVisible(visible);
+    };
     const setLabel = (value: string, nextIcon?: IconName, iconAfter = false) => {
       text.setText(value);
       if (nextIcon !== iconName) {
-        icon?.destroy();
-        icon = nextIcon && drawIcon(this.scene, x, y, iconRadius, nextIcon);
-        if (icon) bg.parentContainer?.add(icon);
         iconName = nextIcon;
+        drawGlyph();
+        paint();
       }
       if (!icon) return void text.setX(x);
       const textWidth = value ? text.width + 7 : 0;
@@ -151,26 +204,25 @@ export class Ui {
       const left = x - total / 2;
       icon.setX(iconAfter ? left + textWidth + iconRadius : left + iconRadius);
       text.setX(iconAfter ? left + (textWidth - 7) / 2 : left + iconRadius * 2 + 7 + (textWidth - 7) / 2);
-      icon.setAlpha(disabled ? 0.8 : 1);
     };
+    paint();
     if (startIcon) setLabel(label, startIcon);
-    bg.on('pointerover', () => {
+    const setHover = (value: boolean) => {
+      hovered = value;
       if (disabled) return;
-      bg.setAlpha(0.96).setStrokeStyle(2, 0xffffff, 0.35);
-      if (!this.reduceMotion) scaleAll(1.025);
-    });
-    bg.on('pointerout', () => {
-      if (disabled) return;
-      bg.setAlpha(1).setStrokeStyle();
-      scaleAll(1);
-    });
+      paint();
+      if (!value || !this.reduceMotion) scaleAll(value ? 1.02 : 1);
+    };
+    bg.on('pointerover', () => setHover(true));
+    bg.on('pointerout', () => setHover(false));
     bg.on('pointerdown', () => {
       if (disabled) return;
-      bg.y = text.y = y + 3;
-      if (icon) icon.y = y + 3;
+      bg.y = light.y = text.y = y + 1.5;
+      if (icon) icon.y = y + 1.5;
       if (!this.reduceMotion) scaleAll(0.97);
       this.scene.time.delayedCall(90, () => {
-        bg.y = text.y = y;
+        if (!bg.active) return;
+        bg.y = light.y = text.y = y;
         if (icon?.active) icon.y = y;
         scaleAll(1);
       });
@@ -179,45 +231,68 @@ export class Ui {
       onClick();
       if (this.sfx.plays === before) this.sfx.play('click');
     });
-    return {
+    const button: Button = {
       bg,
       text,
       setLabel,
-      setColor: (c) => { bg.setFillStyle(c); shadow.setFillStyle(shade(c, 0.6)); text.setColor(buttonTextColor(c)); },
+      setOwned: (value) => {
+        if (owned) return;
+        owned = true;
+        button.setDisabled(true);
+        setLabel(value, 'check');
+        paint();
+      },
+      setColor: (c) => {
+        if (c === fill) return;
+        fill = c;
+        paint();
+      },
       setDisabled: (value) => {
         if (disabled === value) return;
         disabled = value;
         if (disabled) {
-          bg.disableInteractive(true).setAlpha(1).setStrokeStyle(1, 0xffffff, 0.16).setScale(1);
-          shadow.setAlpha(0.35).setScale(1);
-          text.setAlpha(0.9).setScale(1);
-        } else {
-          bg.setInteractive({ useHandCursor: true }).setAlpha(1).setStrokeStyle();
-          shadow.setAlpha(1);
-          text.setAlpha(1);
-        }
+          hovered = false;
+          bg.disableInteractive(true);
+          scaleAll(1);
+        } else bg.setInteractive({ useHandCursor: true });
+        paint();
       },
-      setVisible: (visible) => {
-        bg.setVisible(visible);
-        shadow.setVisible(visible);
-        text.setVisible(visible);
-        icon?.setVisible(visible);
+      setVisible: (value) => {
+        if (visible === value) return;
+        visible = value;
+        bg.setVisible(value);
+        text.setVisible(value);
+        paint();
       },
+    };
+    return button;
+  }
+
+  /** Rounded progress bar; (x, y) is its top-left corner. Returns a setter taking 0 to 1. */
+  bar(x: number, y: number, w: number, h: number, color: number) {
+    this.rect(x + w / 2, y + h / 2, w, h, C.dark, h / 2);
+    const fill = this.own(this.scene.add.graphics());
+    let shown = 0;
+    return (fraction: number) => {
+      if (fraction === shown) return;
+      shown = fraction;
+      fill.clear();
+      if (fraction > 0) fill.fillStyle(color).fillRoundedRect(x, y, Math.max(h, w * Math.min(1, fraction)), h, h / 2);
     };
   }
 
   /** The list row used by every paginated list: icon disc, title, subtitle, optional third line, and a spot for its button. */
   itemRow(x: number, y: number, icon: IconName | ((x: number, y: number, r: number) => Phaser.GameObjects.Container), title: string, subtitle: string, withNote = false) {
-    const card = this.box(x, y, ROW_W, ROW_H, C.card, 14);
+    const card = this.box(x, y, ROW_W, ROW_H);
     const cy = y + ROW_H / 2;
-    this.rect(x + 40, cy, 52, 52, C.dark, 26);
+    this.disc(x + 40, cy, 26);
     const iconObject = typeof icon === 'string' ? this.icon(x + 40, cy, 19, icon) : this.own(icon(x + 40, cy, 19));
     const top = withNote ? y + 8 : y + 13;
     const fit = (text: Phaser.GameObjects.Text) => text.setScale(Math.min(1, 270 / text.width));
-    fit(this.txt(x + 76, top, title, 17, '#ffffff', true));
+    const heading = fit(this.txt(x + 76, top, title, 17, '#ffffff', true));
     const sub = fit(this.txt(x + 76, top + 24, subtitle, 13, MUTED));
     const note = this.txt(x + 76, top + 42, '', 12, MUTED);
-    return { card, icon: iconObject, sub, note, buttonX: x + 436, buttonY: cy };
+    return { card, icon: iconObject, heading, sub, note, buttonX: x + 436, buttonY: cy };
   }
 
   /** Prev / page label / Next row; a star on an arrow says something new waits on that side. */
@@ -253,8 +328,7 @@ export class Ui {
 
   /** Big view title on the left, hint on the right. */
   title(title: string, subtitle: string) {
-    this.rect(CX - 10, CY + 14, 4, 34, C.orange, 2);
-    this.txt(CX, CY - 4, title, 30, hex(C.orange), true);
+    this.txt(CX, CY - 4, title, 30, '#ffffff', true);
     return this.txt(CX + 1048, CY + 10, subtitle, 15, MUTED).setOrigin(1, 0);
   }
 
@@ -267,15 +341,15 @@ export class Ui {
   /** Small gold "NEW" pill for a freshly unlocked item; (x, y) is its center. */
   newTag(x: number, y: number) {
     const pill = this.scene.add.rectangle(0, 0, 36, 16, C.gold).setRounded(8);
-    const label = this.scene.add.text(0, 0, 'NEW', { fontFamily: FONT, fontSize: '11px', color: hex(C.dark), fontStyle: 'bold', resolution: textRes(this.scene) }).setOrigin(0.5);
+    const label = this.scene.add.text(0, 0, 'NEW', { fontFamily: FONT, fontSize: '11px', color: hex(C.dark), fontStyle: BOLD, resolution: textRes(this.scene) }).setOrigin(0.5);
     return this.own(this.scene.add.container(x, y, [pill, label]));
   }
 
   floatText(x: number, y: number, text: string, color = '#ffd166') {
     if (color === RED) this.sfx.play('error'); // red float text is how every refused action reports itself
     // Above modal panels too, because panels report failed purchases with it.
-    const t = this.scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '20px', color, fontStyle: 'bold', resolution: textRes(this.scene) })
-      .setOrigin(0.5).setDepth(12).setStroke('#1c1229', 4);
+    const t = this.scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '20px', color, fontStyle: BOLD, resolution: textRes(this.scene) })
+      .setOrigin(0.5).setDepth(12).setStroke(hex(C.dark), 4);
     this.scene.tweens.add({ targets: t, y: y - 50, duration: 1100, ease: 'Power2' });
     this.scene.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 500, onComplete: () => t.destroy() });
   }
@@ -293,11 +367,41 @@ export class Ui {
     this.pumpToasts();
   }
 
+  /**
+   * Notification for things that come in bursts (buying in a hurry, several awards at once). The first shows right
+   * away; the ones that follow while it is up, or still in line, update it with a running total instead of queuing.
+   */
+  notice(group: NoticeGroup, items: NoticeItem[], kind: ToastKind, icon?: ToastIcon, cue?: Cue) {
+    if (!items.length) return;
+    const request: ToastRequest = { message: noticeText(group, items), kind, icon: items.length > 1 ? undefined : icon, cue, group, items };
+    const queued = this.toastQueue.find((other) => sameGroup(other, request));
+    if (queued) mergeToast(queued, request);
+    else this.toastQueue.push(request);
+    this.pumpToasts();
+  }
+
+  /** Adds the request to the notification of its group already on screen, if there is one. */
+  private joinShown(request: ToastRequest) {
+    const card = this.toastCards.find((shown) => sameGroup(shown.request, request));
+    const banner = this.banner && sameGroup(this.banner.request, request) ? this.banner : undefined;
+    if (card) {
+      mergeToast(card.request, request);
+      this.redrawCard(card);
+    } else if (banner) {
+      mergeToast(banner.request, request);
+      banner.remove();
+      this.showBanner(banner.request, true);
+    } else return false;
+    this.sfx.play(request.cue ?? TOASTS[request.kind].cue);
+    return true;
+  }
+
   private pumpToasts() {
     if (this.panel) return;
     this.toastQueue = this.toastQueue.filter((request) => {
+      if (this.joinShown(request)) return false;
       const big = TOASTS[request.kind].big;
-      if (big ? this.bannerUp : this.toastCards.length >= MAX_TOASTS) return true;
+      if (big ? this.banner : this.toastCards.length >= MAX_TOASTS) return true;
       this.sfx.play(request.cue ?? TOASTS[request.kind].cue);
       if (big) this.showBanner(request);
       else this.showCard(request);
@@ -311,9 +415,9 @@ export class Ui {
     const res = textRes(this.scene);
     const badge = big ? 34 : 24;
     const textX = badge * 2 + 12;
-    const title = this.scene.add.text(0, 0, style.title, { fontFamily: FONT, fontSize: big ? '16px' : '12px', color: hex(style.color), fontStyle: 'bold', resolution: res });
+    const title = this.scene.add.text(0, 0, style.title, { fontFamily: FONT, fontSize: big ? '16px' : '12px', color: hex(style.color), fontStyle: BOLD, resolution: res });
     const body = this.scene.add.text(0, 0, count && count > 1 ? `${message} ×${count}` : message, {
-      fontFamily: FONT, fontSize: big ? '21px' : '15px', color: '#ffffff', fontStyle: 'bold', resolution: res,
+      fontFamily: FONT, fontSize: big ? '21px' : '15px', color: '#ffffff', fontStyle: BOLD, resolution: res,
       wordWrap: { width: big ? 400 : 216 },
     });
     const w = Math.max(title.width, body.width) + textX + (big ? 24 : 16);
@@ -321,10 +425,10 @@ export class Ui {
     title.setPosition(-w / 2 + textX, -(title.height + body.height) / 2);
     body.setPosition(-w / 2 + textX, title.y + title.height);
 
-    const shadow = this.scene.add.rectangle(0, 5, w, h, 0x000000, 0.35).setRounded(18);
-    const card = this.scene.add.rectangle(0, 0, w, h, C.dark).setRounded(18).setStrokeStyle(big ? 4 : 2.5, style.color);
+    const shadow = softShadow(this.scene, 0, 0, w, h, big ? 'modal' : 'card').setAlpha(0.8);
+    const card = this.scene.add.rectangle(0, 0, w, h, C.dark).setRounded(16).setStrokeStyle(big ? 2 : 1.5, style.color, 0.85);
     const badgeX = -w / 2 + badge + 6;
-    const disc = this.scene.add.circle(badgeX, 0, badge, shade(style.color, 0.55)).setStrokeStyle(2, style.color);
+    const disc = this.scene.add.circle(badgeX, 0, badge, mix(C.dark, style.color, 0.28));
     const emoji = typeof icon === 'function' ? icon(badgeX, 0, badge * 0.72) : drawIcon(this.scene, badgeX, 0, badge * 0.72, icon ?? style.icon);
     const box = this.scene.add.container(0, 0, [shadow, card, disc, emoji, title, body]).setDepth(11);
     return { box, emoji, w, h, color: style.color };
@@ -334,7 +438,7 @@ export class Ui {
     const { box, emoji, w, h } = this.buildToast(request, false);
     const right = request.right ?? TOAST_RIGHT;
     const top = request.top ?? TOAST_TOP;
-    const entry: ToastCard = { box, h, right, top };
+    const entry: ToastCard = { request, box, emoji, h, right, top };
     const stack = this.toastCards.filter((item) => item.right === right && item.top === top);
     const y = stack.reduce((sum, item) => sum + item.h + TOAST_GAP, top) + h / 2;
     this.toastCards.push(entry);
@@ -344,6 +448,25 @@ export class Ui {
       this.scene.tweens.add({ targets: box, x: right - w / 2, duration: 340, ease: 'Back.Out' });
       this.pop(emoji);
     }
+    this.fadeCard(entry);
+  }
+
+  /** Same card, same place, new text; its time on screen starts over. */
+  private redrawCard(entry: ToastCard) {
+    // The top edge stays put while the height changes; layoutToasts then settles the whole stack.
+    const top = entry.box.y - entry.h / 2;
+    this.scene.tweens.killTweensOf([entry.box, entry.emoji]);
+    entry.box.destroy();
+    const { box, emoji, w, h } = this.buildToast(entry.request, false);
+    Object.assign(entry, { box, emoji, h });
+    box.setPosition(entry.right - w / 2, top + h / 2);
+    this.pop(emoji);
+    this.layoutToasts();
+    this.fadeCard(entry);
+  }
+
+  private fadeCard(entry: ToastCard) {
+    const { box } = entry;
     this.scene.tweens.add({
       targets: box, alpha: 0, delay: this.toastQueue.length > 1 ? 2200 : 3400, duration: 260,
       onComplete: () => {
@@ -373,28 +496,31 @@ export class Ui {
     }
   }
 
-  private showBanner(request: ToastRequest) {
-    this.bannerUp = true;
+  /** `update` redraws a banner already up, so it skips the entrance. */
+  private showBanner(request: ToastRequest, update = false) {
     const x = CX + 524;
     const y = CY + 40;
     const { box, emoji, w, h, color } = this.buildToast(request, true);
     box.setPosition(x, y);
-    const glow = this.scene.add.rectangle(x, y, w + 28, h + 28, color, 0.3).setRounded(28).setDepth(10.5);
     if (!this.reduceMotion) {
-      box.setScale(0.4);
-      this.scene.tweens.add({ targets: box, scale: 1, duration: 420, ease: 'Back.Out' });
-      this.scene.tweens.add({ targets: glow, alpha: 0.08, scale: 1.08, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      box.setScale(update ? 0.94 : 0.4);
+      this.scene.tweens.add({ targets: box, scale: 1, duration: update ? 200 : 420, ease: 'Back.Out' });
       this.scene.tweens.add({ targets: emoji, scale: 1.2, angle: { from: -8, to: 8 }, duration: 480, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      for (const side of [-1, 1]) this.burst(x + (side * w) / 2, y, color);
-      this.burst(x, y - h / 2, C.gold);
+      if (!update) {
+        for (const side of [-1, 1]) this.burst(x + (side * w) / 2, y, color);
+        this.burst(x, y - h / 2, C.gold);
+      }
     }
+    const remove = () => {
+      this.scene.tweens.killTweensOf([emoji, box]);
+      box.destroy();
+      this.banner = undefined;
+    };
+    this.banner = { request, remove };
     this.scene.tweens.add({
-      targets: [box, glow], alpha: 0, delay: 4600, duration: 320,
+      targets: box, alpha: 0, delay: 4600, duration: 320,
       onComplete: () => {
-        this.scene.tweens.killTweensOf([glow, emoji, box]);
-        glow.destroy();
-        box.destroy();
-        this.bannerUp = false;
+        remove();
         this.pumpToasts();
       },
     });
@@ -433,13 +559,24 @@ export class Ui {
     this.setDomVisible(false);
     this.panel = this.scene.add.container(0, 0).setDepth(10);
     this.within(this.panel, () => {
-      this.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x000000, 0, 0.65).setInteractive();
-      this.rect(VIEW_W / 2, VIEW_H / 2, 760, h, C.card, 24).setStrokeStyle(4, C.orange);
-      this.txt(VIEW_W / 2, top + 40, title, 30, hex(C.orange), true).setOrigin(0.5);
+      this.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W + BLEED * 2, VIEW_H + BLEED * 2, C.scrim, 0, 0.72).setInteractive();
+      this.dialog(VIEW_W / 2, VIEW_H / 2, 760, h);
+      this.txt(VIEW_W / 2, top + 40, title, 30, '#ffffff', true).setOrigin(0.5);
       this.txt(VIEW_W / 2, top + 80, subtitle, 16, MUTED).setOrigin(0.5);
       this.button(VIEW_W / 2 + 340, top + 36, 40, 40, '', C.grey, () => onDismiss ? onDismiss() : this.closePanel(), 17, 'close');
       build();
     });
+    if (this.reduceMotion) return;
+    this.panel.setAlpha(0).setY(14);
+    this.scene.tweens.add({ targets: this.panel, alpha: 1, y: 0, duration: 200, ease: 'Quart.Out' });
+  }
+
+  /** Raised surface for anything that covers the page: modals and the tour. Centered on (x, y). */
+  dialog(x: number, y: number, w: number, h: number) {
+    this.own(softShadow(this.scene, x, y, w, h, 'modal'));
+    const surface = this.rect(x, y, w, h, C.card, 24).setStrokeStyle(1.5, 0xffffff, 0.16);
+    this.own(sheen(this.scene, x, y, w, h, 24, 0.07));
+    return surface;
   }
 
   closePanel() {
@@ -448,7 +585,7 @@ export class Ui {
   }
 
   private removePanel() {
-    if (this.panel) this.scene.tweens.killTweensOf(this.panel.list);
+    if (this.panel) this.scene.tweens.killTweensOf([this.panel, ...this.panel.list]);
     this.panel?.destroy();
     this.panel = undefined;
     this.setDomVisible(true);

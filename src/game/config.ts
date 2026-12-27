@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
+import { BOLD } from './constants.ts';
 import { GameScene } from './GameScene.ts';
 
 /** Caps canvas pixels on very dense screens; beyond this the gain isn't visible but the cost is. */
 const MAX_PIXEL_RATIO = 3;
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 
-/** Phaser rasterizes text once, so wait for the web font first (resolves anyway when offline). */
+/** Phaser rasterizes text once, so wait for the web font first (resolves anyway if it can't load). */
 export function waitForFonts() {
-  return Promise.all([document.fonts.load('400 20px Fredoka'), document.fonts.load('700 20px Fredoka')]).catch(() => undefined);
+  return Promise.all([document.fonts.load('400 20px Fredoka'), document.fonts.load(`${BOLD} 20px Fredoka`)]).catch(() => undefined);
 }
 
 export function createGame(parent: HTMLElement) {
@@ -18,7 +19,7 @@ export function createGame(parent: HTMLElement) {
     width: Math.round(parent.clientWidth * ratio),
     height: Math.round(parent.clientHeight * ratio),
     parent,
-    backgroundColor: '#241733',
+    backgroundColor: '#1a1027',
     dom: { createContainer: true },
     // The canvas holds physical pixels and CSS shrinks it to the window, so HiDPI screens aren't upscaled.
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / ratio },
