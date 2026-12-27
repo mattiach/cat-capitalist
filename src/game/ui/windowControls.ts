@@ -3,6 +3,10 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { IconName } from '../art/icons.ts';
 import { C, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
+import { peekingCat } from './peekingCat.ts';
+
+const EXIT_W = 480;
+const EXIT_H = 258;
 
 /** Desktop only: F11 or the header button enter fullscreen; while fullscreen, that button and Esc ask before leaving the game. */
 export function createWindowControls(game: GameScene) {
@@ -13,12 +17,17 @@ export function createWindowControls(game: GameScene) {
 
   const confirmExit = () => {
     if (ui.hasPanel || game.touring) return;
-    ui.openPanel('Leave Cat Capitalist?', 'Your progress is saved and your managers keep working.', 260, () => {
-      const y = VIEW_H / 2 + 45;
-      ui.button(VIEW_W / 2 - 240, y, 210, 50, 'Keep playing', C.green, () => ui.closePanel());
-      ui.button(VIEW_W / 2, y, 210, 50, 'Windowed', C.grey, () => { ui.closePanel(); setFullscreen(false); });
-      ui.button(VIEW_W / 2 + 240, y, 210, 50, 'Exit game', C.orange, () => { game.save(); void win.close(); });
-    });
+    const top = VIEW_H / 2 - EXIT_H / 2 + 34; // lower than centered, to balance the cat above the edge
+    const w = EXIT_W - 56;
+    const half = (w - 12) / 2;
+    const you = game.s.cats[game.s.favorite] ?? game.s.cats[0];
+    let cat: ReturnType<typeof peekingCat> | undefined;
+    ui.openPanel('Leave Cat Capitalist?', 'Your progress is saved and your managers keep working.', EXIT_H, () => {
+      cat?.popUp(120);
+      ui.button(VIEW_W / 2, top + 152, w, 52, 'Keep playing', C.green, () => ui.closePanel(), 20);
+      ui.button(VIEW_W / 2 - (half + 12) / 2, top + 210, half, 44, 'Windowed', C.grey, () => { ui.closePanel(); setFullscreen(false); }, 16);
+      ui.button(VIEW_W / 2 + (half + 12) / 2, top + 210, half, 44, 'Exit game', C.orange, () => { game.save(); void win.close(); }, 16);
+    }, undefined, { w: EXIT_W, top, behind: () => { cat = peekingCat(game, VIEW_W / 2, top, 56, you); } });
   };
 
   game.buyBox.setX(0);
