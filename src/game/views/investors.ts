@@ -6,9 +6,12 @@ import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
 import { BUY_ALL_X, C, CX, CY, EDGE, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
+import { DESK_STAGE_H, deskScene } from '../ui/desk.ts';
 import { recolor } from '../ui/Ui.ts';
 
-const H = 470;
+const W = 540;
+const H = 576;
+const INNER = W - 56;
 /** What collecting pays, as an icon, a label and its color. */
 function payout(s: State, investor: Investor) {
   const trade = activeTrade(s, investor);
@@ -24,29 +27,39 @@ function confirmInvestment(game: GameScene, investor: Investor) {
   const { ui } = game;
   const top = VIEW_H / 2 - H / 2;
   const cx = VIEW_W / 2;
+  const left = cx - INNER / 2;
   const trade = activeTrade(game.s, investor);
+  const get = payout(game.s, investor);
   ui.openPanel(investor.name, investor.description, H, () => {
-    ui.disc(cx, top + 165, 65);
-    ui.own(drawCat(game, cx, top + 168, 50, investor.look));
-    const get = payout(game.s, investor);
-    const rows = [
-      ['You pay', fmt(investor.cost)],
-      ['You get', trade ? get.text : fmt(investorReturn(game.s, investor))],
+    const stageY = top + 104;
+    deskScene(game, left, stageY, INNER, investor.look, 'coins', trade ? get.icon : 'chart', `Ready in ${investor.minutes} min`, trade?.currency === 'diamonds' ? C.diamond : C.gold);
+
+    // The deal at a glance: what goes out, what comes back.
+    const dealY = stageY + DESK_STAGE_H + 64;
+    ui.rect(cx, dealY, INNER, 68, C.dark, 12);
+    ui.icon(cx, dealY, 11, 'arrowRight').setAlpha(0.6);
+    const sides = [['You pay', 'coins', fmt(investor.cost), '#ffffff'], ['You get', get.icon, trade ? get.text : fmt(investorReturn(game.s, investor)), get.color]] as const;
+    sides.forEach(([label, icon, value, color], k) => {
+      const x = cx + (k - 0.5) * (INNER / 2);
+      ui.txt(x, dealY - 16, label, 13, MUTED).setOrigin(0.5);
+      ui.iconText(x, dealY + 10, icon, 11, value, 20, color, true);
+    });
+    const details = [
       [trade ? 'Money back' : 'Net profit', trade ? 'None, it is a trade' : `+${fmt(investorProfit(game.s, investor))}`],
-      ['Ready in', `${investor.minutes} min`],
       ['Cooldown after collecting', investor.cooldownMinutes ? `${investor.cooldownMinutes} min` : 'None'],
     ];
-    rows.forEach(([label, value], k) => {
-      ui.txt(cx - 200, top + 244 + k * 25, label, 16, MUTED).setOrigin(0, 0.5);
-      ui.txt(cx + 200, top + 244 + k * 25, value, 16, k === 1 ? get.color : '#ffffff', true).setOrigin(1, 0.5);
+    details.forEach(([label, value], k) => {
+      const y = dealY + 56 + k * 26;
+      ui.txt(left + 4, y, label, 15, MUTED).setOrigin(0, 0.5);
+      ui.txt(left + INNER - 4, y, value, 15, '#ffffff', true).setOrigin(1, 0.5);
     });
-    ui.button(cx, top + 418, 240, 50, trade ? 'Trade' : 'Invest', C.green, () => {
-      if (!startInvestment(game.s, investor, Date.now())) return ui.floatText(cx, top + 386, 'Not enough money!', RED);
+    ui.button(cx, top + H - 54, INNER, 52, trade ? 'Trade' : 'Invest', C.green, () => {
+      if (!startInvestment(game.s, investor, Date.now())) return ui.floatText(cx, top + H - 92, 'Not enough money!', RED);
       game.save();
       game.sfx.play('purchase');
       ui.closePanel();
-    });
-  });
+    }, 20);
+  }, undefined, { w: W });
 }
 
 export function investorsView(game: GameScene) {
