@@ -70,6 +70,9 @@ src/
    │  ├─ catReveal.ts        Full-screen reveal shared by every single-cat unlock
    │  ├─ accessoryTip.ts     First-accessory hint pointing at the Cat Lounge
    │  ├─ managerIntro.ts     Manager and super manager looks and hiring intros
+   │  ├─ peekingCat.ts       Living cat looking over the edge of a card, paws on top
+   │  ├─ welcomeBack.ts      What the managers earned while the game was closed
+   │  ├─ tour.ts             First-run welcome screen, and the guided tours of the game and of Cat Heaven
    │  ├─ victory.ts          Full-screen victory card
    │  └─ windowControls.ts   Desktop exit confirmation and window controls
    └─ views/                 One file per tab
@@ -178,7 +181,7 @@ flowchart LR
 | `prestige.ts` | Angel Cats and run reset | `angelsToClaim`, `angelMult`, `ascendFish`, `minAscendClaim`, `canAscend`, `lifetimeForAngels`, `ascend`, `MAX_ANGELS` |
 | `unlocks.ts` | What is new and what the player has already seen | `syncUnlocks`, `claimNewUnlocks`, `sectionsWithNew` |
 | `music.ts` | Track ownership and selection | `MUSIC_TRACKS`, `trackPrice`, `ownsTrack`, `currentTrack`, `buyTrack`, `selectTrack`, `stepTrack`, `toggleMusic`, `changeVolume` |
-| `format.ts` | Display formatting | `fmt`, `fmtTime`, `pct`, `cap` |
+| `format.ts` | Display formatting | `fmt`, `fmtTime`, `fmtDuration`, `pct`, `cap` |
 
 ### Boot sequence
 
@@ -300,9 +303,10 @@ sequenceDiagram
 | `newTag` | Small gold "NEW" pill for a freshly unlocked item |
 | `toast(message, kind, icon?, cue?)` | Game notification. `kind` picks the look (`info`, `tip`, `important`, `currency`, `cat`, `award`, `upgrade`, `music`, `rare`, `diamond`). `tip`, `important`, `rare` and `diamond` get the center banner; the others stack on the right, three at a time. Extras queue, everything waits while a modal is open, and notifications never block clicks |
 | `notice(group, items, kind, icon?, cue?)` | Toast for events that come in bursts (level ups, upgrades, accessories, awards, fish, Diamonds). While one of the same group is on screen or in line, new events update it with a running total (`logic/notices.ts`) instead of queuing |
-| `openPanel` / `closePanel` | Modal dialog over a dimmed screen |
+| `openPanel` / `closePanel` | Modal dialog over a dimmed screen. Its last argument sets width and top, and `behind` draws cats looking over the top edge (see `ui/welcomeBack.ts`) |
 | `dialog` | The raised surface used by modals and the tour |
 | `recolor(text, color)` | Exported helper for per-frame text colors: skips Phaser's full text redraw when nothing changed |
+| `holdToasts(held)` | Keeps notifications in line while something other than a modal covers the page |
 | `within` / `own` | Route newly created objects into a container |
 
 **Rendering layers (depth):**
@@ -314,6 +318,7 @@ sequenceDiagram
 | 10 | Modal panel |
 | 11 | Toasts |
 | 12 | Floating texts |
+| 20 | Welcome screen and guided tours |
 
 **Layout.** Everything is laid out on a logical 1280×720 stage. The canvas matches the window in physical pixels (`devicePixelRatio`, capped at 3) and the camera zooms the stage to fit, so nothing gets upscaled by the browser. Text textures follow the camera zoom through `textRes()` and are re-rasterized after a resize. The sidebar is 200 px wide, the header 96 px tall, and views draw in the content area starting at (`CX`, `CY`) = (216, 108), size 1048×600.
 
@@ -368,6 +373,13 @@ The favorite cat in the sidebar uses `art/idleCat.ts`, so it feels alive without
 - **Neck pivot:** tilts rotate around the neck, not the middle of the face.
 - **Cleanup:** the per-frame update, timers and tweens all stop when the portrait is destroyed. Use `animate` and `later` inside `idleCat.ts`, never the scene's own tweens and timers.
 
+### Guided tours
+
+`ui/tour.ts` runs both tours: the first game (`homeTourComplete`) and the first visit to Cat Heaven (`heavenTourComplete`). A new game opens on the welcome screen, with the managers and the player's cat behind the counter of their stand. After that each step is one entry in `homeSteps` or `heavenSteps`: what stays lit, the text, and which cats look over the card.
+
+- **Learning by doing:** a step with a `task` lets clicks through to the lit spot. The player earns the price of the first level, buys it for real, and the tour moves on by itself. A step with `until` ends once its condition is true, such as opening the Managers tab. Everything else on the page is blocked.
+- **Nothing gets lost meanwhile:** notifications and the bonus cat wait for the end of the tour.
+
 ### State and persistence
 
 All progress is one serializable `State` object:
@@ -396,8 +408,8 @@ All progress is one serializable `State` object:
 | `superManagers[]`, `giftedAngels` | Hired super managers, indexed like `BUSINESSES`; Angel Cats received as gifts | ❌ |
 | `unlocks` | Discovery status by `<tab>:<id>`: `new` or `seen` | ❌ |
 | `savedAt` | Timestamp used for offline earnings | — |
-| `playSeconds` | Seconds the game was open and visible (Profile: active play time) | ❌ |
-| `startedAt` | When this game started, in ms (Profile: total play time, offline included) | ❌ |
+| `playSeconds` | Seconds the game was open and visible (Profile: Time played) | ❌ |
+| `startedAt` | When this game started, in ms (Profile: In business for) | ❌ |
 
 **Saving.** `game/save.ts` stores the state as JSON in `localStorage` under `cat-capitalist-save`. The scene saves every 5 seconds, when the tab is hidden, before the page unloads, after buying a cat and after ascending. Storage errors are swallowed so the game keeps running.
 
