@@ -70,7 +70,7 @@ export function awardsView(game: GameScene) {
     if (next === page || !PAGES[next]) return;
     const dir = next > page ? 1 : -1;
     page = next;
-    ui.turnPage(layer, dir, CARD_W + GAP, drawPage);
+    ui.turnPage(layer, dir, drawPage);
     refresh();
   };
   const tabs = PAGES.map((entry, k) => {

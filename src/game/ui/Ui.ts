@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { hex, luma, mix } from '../art/color.ts';
 import { noticeText, type NoticeGroup, type NoticeItem } from '../../logic/notices.ts';
 import { drawIcon, type IconName } from '../art/icons.ts';
-import { BLEED, BOLD, C, CX, CY, EDGE, FONT, MUTED, RED, ROW_H, ROW_W, textRes, VIEW_H, VIEW_W } from '../constants.ts';
+import { BLEED, BOLD, C, CX, CY, EDGE, FONT, MUTED, PAGER_Y, RED, ROW_H, ROW_TOP, ROW_W, textRes, VIEW_H, VIEW_W } from '../constants.ts';
 import type { Sfx } from '../sfx.ts';
 import type { Cue } from '../sfxCues.ts';
 import { sheen, softShadow } from './skin.ts';
@@ -67,6 +67,8 @@ export type Button = {
 export class Ui {
   private readonly scene: Phaser.Scene;
   private readonly sfx: Sfx;
+  private readonly page: Phaser.GameObjects.Image;
+  private veil?: Phaser.GameObjects.Image;
   readonly reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private into?: Phaser.GameObjects.Container;
   private panel?: Phaser.GameObjects.Container;
@@ -76,8 +78,10 @@ export class Ui {
   private toastsHeld = false;
   private banner?: { request: ToastRequest; remove: () => void };
 
-  constructor(scene: Phaser.Scene, sfx: Sfx) {
+  /** `page` is the background behind everything, which `unveil` borrows. */
+  constructor(scene: Phaser.Scene, sfx: Sfx, page: Phaser.GameObjects.Image) {
     this.scene = scene;
+    this.page = page;
     this.sfx = sfx;
   }
 
@@ -314,56 +318,40 @@ export class Ui {
   }
 
   /**
-   * Changes the page of a paginated list. The old page slips away while the new one is dealt in from the side the
-   * player is heading to (`dir`), one column after the other. `draw` empties `layer` and fills it again; `column` is
-   * the distance between two columns of the new page.
+   * Softens new content: a piece of the page background over it, from `top` to `bottom`, fading away. Fading the
+   * content itself would fade each of its objects on its own, and show the shadows and panels behind every card.
    */
-  turnPage(layer: Phaser.GameObjects.Container, dir: 1 | -1, column: number, draw: () => void) {
-    const { tweens } = this.scene;
-    tweens.killTweensOf(layer.list);
-    if (this.reduceMotion) {
-      draw();
-      layer.setAlpha(0);
-      tweens.killTweensOf(layer);
-      tweens.add({ targets: layer, alpha: 1, duration: 140 });
-      return;
-    }
-    // The old page moves to a layer of its own, where it can't be clicked. Turning quickly drops it at once.
-    const parent = layer.parentContainer;
-    const leaving = this.scene.add.container(0, 0).setName('leavingPage');
-    const stale = parent.getByName('leavingPage');
-    if (stale) tweens.killTweensOf(stale);
-    stale?.destroy();
-    parent.addAt(leaving, parent.getIndex(layer));
-    const retire = (object: Phaser.GameObjects.GameObject) => {
-      if (object.input) object.disableInteractive();
-      if (object instanceof Phaser.GameObjects.Container) object.list.forEach(retire);
-    };
-    leaving.add([...layer.list]);
-    leaving.list.forEach(retire);
-    tweens.add({ targets: leaving, x: -dir * 28, alpha: 0, duration: 130, ease: 'Quad.In', onComplete: () => leaving.destroy() });
-
-    draw();
-    const columns: Phaser.GameObjects.Container[] = [];
-    for (const object of [...layer.list] as Phaser.GameObjects.Container[]) {
-      const k = Math.max(0, Math.floor((object.x - CX) / column));
-      columns[k] ??= this.scene.add.container(0, 0);
-      columns[k].add(object);
-    }
-    const filled = columns.filter(Boolean);
-    layer.add(filled);
-    this.dealIn(filled, dir, 70);
+  unveil(top = CY - 12, bottom = VIEW_H + BLEED) {
+    const { page, scene } = this;
+    if (this.veil) scene.tweens.killTweensOf(this.veil);
+    this.veil?.destroy();
+    const { width, height } = page.frame;
+    const toX = (x: number) => Phaser.Math.Clamp((x - page.x) / page.displayWidth + 0.5, 0, 1) * width;
+    const toY = (y: number) => Phaser.Math.Clamp((y - page.y) / page.displayHeight + 0.5, 0, 1) * height;
+    const veil = scene.add.image(page.x, page.y, page.texture).setDisplaySize(page.displayWidth, page.displayHeight)
+      .setCrop(toX(CX - 16), toY(top), width - toX(CX - 16), toY(bottom) - toY(top)).setAlpha(0.7);
+    this.veil = veil;
+    // Building the content can take a long frame: the fade waits for it to pass instead of jumping ahead.
+    scene.tweens.add({ targets: veil, alpha: 0, delay: 40, duration: 200, ease: 'Sine.Out', onComplete: () => veil.destroy() });
   }
 
-  /** Brings columns in from the side `dir` points to, the nearest first; their place is x = 0. */
-  dealIn(columns: Phaser.GameObjects.Container[], dir: 1 | -1, delay = 0) {
+  /**
+   * Changes the page of a paginated list: `draw` fills `layer` again, and the new page glides in from the side the
+   * player is heading to (`dir`). It moves as one piece under one veil, so it costs the same however full the page is.
+   */
+  turnPage(layer: Phaser.GameObjects.Container, dir: 1 | -1, draw: () => void) {
+    draw();
     if (this.reduceMotion) return;
-    this.scene.tweens.killTweensOf(columns);
-    const step = 135 / columns.length;
-    (dir > 0 ? columns : columns.toReversed()).forEach((group, k) => {
-      group.setAlpha(0).setX(dir * 44);
-      this.scene.tweens.add({ targets: group, x: 0, alpha: 1, delay: delay + k * step, duration: 300, ease: 'Quart.Out' });
-    });
+    this.unveil(ROW_TOP - 8, PAGER_Y - 16);
+    this.glideIn(layer, dir);
+  }
+
+  /** Slides a container to its place, x = 0, from the side `dir` points to. */
+  glideIn(layer: Phaser.GameObjects.Container, dir: 1 | -1) {
+    if (this.reduceMotion) return;
+    this.scene.tweens.killTweensOf(layer);
+    layer.setX(dir * 22);
+    this.scene.tweens.add({ targets: layer, x: 0, delay: 40, duration: 260, ease: 'Cubic.Out' });
   }
 
   /** Named icon, added to the current container. */

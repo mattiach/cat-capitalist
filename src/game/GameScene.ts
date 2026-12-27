@@ -12,7 +12,7 @@ import type { State } from '../logic/state.ts';
 import { isVictory } from '../logic/victory.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.ts';
 import { drawWalkingCat } from './art/drawCat.ts';
-import { C, CX, CY, textRes, VIEW_H, VIEW_W } from './constants.ts';
+import { C, CX, textRes, VIEW_H, VIEW_W } from './constants.ts';
 import { MusicPlayer } from './music.ts';
 import { readSave, writeSave, SAVE_KEY } from './save.ts';
 import { Sfx } from './sfx.ts';
@@ -42,8 +42,6 @@ export class GameScene extends Phaser.Scene {
   private refreshHeader!: () => void;
   private view?: Phaser.GameObjects.Container;
   private viewUpdate?: () => void;
-  private page!: Phaser.GameObjects.Image;
-  private veil?: Phaser.GameObjects.Image;
   private tour?: Tour;
   get touring() { return !!this.tour; }
   private flyingCats = new Set<Phaser.GameObjects.Container>();
@@ -66,7 +64,7 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     const camera = this.cameras.main;
-    const page = this.page = backdrop(this);
+    const page = backdrop(this);
     let sharpenTimer: Phaser.Time.TimerEvent | undefined;
     const resizeCamera = () => {
       const { width, height } = this.scale.gameSize;
@@ -95,7 +93,7 @@ export class GameScene extends Phaser.Scene {
     this.sfx.onJingle = (ms) => this.music.duck(ms);
     this.lastBoost = this.s.boost;
     this.buyMode = this.s.buyMode;
-    this.ui = new Ui(this, this.sfx);
+    this.ui = new Ui(this, this.sfx, page);
     const away = (Date.now() - this.s.savedAt) / 1000;
     const offline = this.catchUp();
 
@@ -201,26 +199,8 @@ export class GameScene extends Phaser.Scene {
     this.viewUpdate = typeof update === 'function' ? update : undefined;
     this.viewUpdate?.(); // so the first frame already has its prices and colors
     // Rebuilding the open tab stays instant.
-    if (arriving && !this.ui.reduceMotion) this.unveil();
+    if (arriving && !this.ui.reduceMotion) this.ui.unveil();
     if (tab === 'heaven' && !this.s.heavenTourComplete) this.startTour('heaven');
-  }
-
-  /**
-   * Softens the arrival of a tab: a piece of the page background over the content, fading away. Fading the view
-   * itself would fade each of its objects on its own, and show the shadows and panels behind every card.
-   */
-  private unveil() {
-    if (this.veil) this.tweens.killTweensOf(this.veil);
-    this.veil?.destroy();
-    const { page } = this;
-    const { width, height } = page.frame;
-    const left = (CX - 16 - (page.x - page.displayWidth / 2)) / page.displayWidth * width;
-    const top = (CY - 12 - (page.y - page.displayHeight / 2)) / page.displayHeight * height;
-    const veil = this.add.image(page.x, page.y, page.texture).setDisplaySize(page.displayWidth, page.displayHeight)
-      .setCrop(left, top, width - left, height - top).setAlpha(0.7);
-    this.veil = veil;
-    // Building a tab can take a long frame: the fade waits for it to pass instead of jumping ahead.
-    this.tweens.add({ targets: veil, alpha: 0, delay: 40, duration: 200, ease: 'Sine.Out', onComplete: () => veil.destroy() });
   }
 
   /** Matches text textures to the camera zoom, including text nested in containers. */
