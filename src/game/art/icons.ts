@@ -6,7 +6,8 @@ import { pen, type Pen, type Point } from './pen.ts';
 
 export type { IconName };
 
-type Draw = (p: Pen, g: Phaser.GameObjects.Graphics) => void;
+/** `ink` is the color of the plain control glyphs (arrows, play, close...), so they match the text beside them. */
+type Draw = (p: Pen, g: Phaser.GameObjects.Graphics, ink: number) => void;
 
 const WHITE = 0xffffff;
 const INK = 0x2b1e2f;
@@ -211,24 +212,24 @@ const ICONS: Record<IconName, Draw> = {
     p.line(-0.72, 0.04, -0.2, 0.6, 0x32c982, 3.4);
     p.line(-0.2, 0.6, 0.76, -0.56, 0x32c982, 3.4);
   },
-  close: (p) => {
-    p.line(-0.6, -0.6, 0.6, 0.6, WHITE, 3);
-    p.line(0.6, -0.6, -0.6, 0.6, WHITE, 3);
+  close: (p, _, ink) => {
+    p.line(-0.6, -0.6, 0.6, 0.6, ink, 3);
+    p.line(0.6, -0.6, -0.6, 0.6, ink, 3);
   },
-  shuffle: (p) => {
-    p.line(-0.8, 0.5, 0.45, -0.5, WHITE, 2.6);
-    p.line(-0.8, -0.5, 0.45, 0.5, WHITE, 2.6);
-    p.poly([[0.4, -0.85], [0.9, -0.5], [0.4, -0.15]], WHITE);
-    p.poly([[0.4, 0.15], [0.9, 0.5], [0.4, 0.85]], WHITE);
+  shuffle: (p, _, ink) => {
+    p.line(-0.8, 0.5, 0.45, -0.5, ink, 2.6);
+    p.line(-0.8, -0.5, 0.45, 0.5, ink, 2.6);
+    p.poly([[0.4, -0.85], [0.9, -0.5], [0.4, -0.15]], ink);
+    p.poly([[0.4, 0.15], [0.9, 0.5], [0.4, 0.85]], ink);
   },
-  fullscreen: (p) => {
+  fullscreen: (p, _, ink) => {
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      p.line(x * 0.7, y * 0.7, x * 0.2, y * 0.7, WHITE, 3);
-      p.line(x * 0.7, y * 0.7, x * 0.7, y * 0.2, WHITE, 3);
+      p.line(x * 0.7, y * 0.7, x * 0.2, y * 0.7, ink, 3);
+      p.line(x * 0.7, y * 0.7, x * 0.7, y * 0.2, ink, 3);
     }
   },
-  arrowLeft: (p) => p.poly([[0.6, -0.8], [0.6, 0.8], [-0.7, 0]], WHITE),
-  arrowRight: (p) => p.poly([[-0.6, -0.8], [-0.6, 0.8], [0.7, 0]], WHITE),
+  arrowLeft: (p, _, ink) => p.poly([[0.6, -0.8], [0.6, 0.8], [-0.7, 0]], ink),
+  arrowRight: (p, _, ink) => p.poly([[-0.6, -0.8], [-0.6, 0.8], [0.7, 0]], ink),
   arrowUp: (p) => {
     p.box(0, 0, 1.76, 1.76, 0.3, 0x3f8fd8, 0x28609a);
     p.poly([[0, -0.66], [0.62, 0.02], [0.24, 0.02], [0.24, 0.62], [-0.24, 0.62], [-0.24, 0.02], [-0.62, 0.02]], WHITE);
@@ -263,15 +264,15 @@ const ICONS: Record<IconName, Draw> = {
     p.poly([[-0.26, -0.96], [0.26, -0.96], [0.14, 0.36], [-0.14, 0.36]], RED, shade(RED, 0.55));
     p.circle(0, 0.74, 0.2, RED, shade(RED, 0.55));
   },
-  play: (p) => p.poly([[-0.6, -0.84], [0.8, 0], [-0.6, 0.84]], WHITE),
-  pause: (p) => { for (const x of [-0.38, 0.38]) p.box(x, 0, 0.42, 1.6, 0.08, WHITE); },
-  previous: (p) => {
-    p.box(-0.74, 0, 0.26, 1.5, 0.05, WHITE);
-    p.poly([[0.8, -0.76], [0.8, 0.76], [-0.5, 0]], WHITE);
+  play: (p, _, ink) => p.poly([[-0.6, -0.84], [0.8, 0], [-0.6, 0.84]], ink),
+  pause: (p, _, ink) => { for (const x of [-0.38, 0.38]) p.box(x, 0, 0.42, 1.6, 0.08, ink); },
+  previous: (p, _, ink) => {
+    p.box(-0.74, 0, 0.26, 1.5, 0.05, ink);
+    p.poly([[0.8, -0.76], [0.8, 0.76], [-0.5, 0]], ink);
   },
-  next: (p) => {
-    p.box(0.74, 0, 0.26, 1.5, 0.05, WHITE);
-    p.poly([[-0.8, -0.76], [-0.8, 0.76], [0.5, 0]], WHITE);
+  next: (p, _, ink) => {
+    p.box(0.74, 0, 0.26, 1.5, 0.05, ink);
+    p.poly([[-0.8, -0.76], [-0.8, 0.76], [0.5, 0]], ink);
   },
   note: (p) => {
     const note = 0xb06bff;
@@ -1299,18 +1300,18 @@ const ICONS: Record<IconName, Draw> = {
 };
 
 /** Draws the named icon into an existing Graphics at radius r. `lineScale` thins its strokes (see pen). */
-export function paintIcon(g: Phaser.GameObjects.Graphics, r: number, name: IconName, lineScale = 1) {
-  ICONS[name](pen(g, r, lineScale), g);
+export function paintIcon(g: Phaser.GameObjects.Graphics, r: number, name: IconName, lineScale = 1, ink = WHITE) {
+  ICONS[name](pen(g, r, lineScale), g, ink);
 }
 
 /**
  * Custom icon of radius r centered at (x, y). Glasses are spread wider than one radius, and whatever is drawn
  * round the head uses the head's own units, so both are scaled (and the latter re-centered) to fit an icon.
  */
-export function drawIcon(scene: Phaser.Scene, x: number, y: number, r: number, name: IconName) {
+export function drawIcon(scene: Phaser.Scene, x: number, y: number, r: number, name: IconName, ink = WHITE) {
   const g = scene.add.graphics();
   const [scale, dy] = HEAD_UNIT_ICONS[name] ?? [FACE_ICONS.has(name) ? 1.08 : 1, 0];
-  paintIcon(g, r * scale, name);
+  paintIcon(g, r * scale, name, 1, ink);
   g.y = dy * r;
   return scene.add.container(x, y, [g]);
 }
