@@ -19,18 +19,22 @@ export function revealCat(game: GameScene, cat: Cat, reward?: CatUnlockReward) {
   game.sfx.play(REVEAL_CUES[catRarity(cat)]);
 
   ui.openPanel('A new cat joins the family!', 'Say hello to your new friend.', 500, () => {
-    const rays = ui.own(game.add.graphics({ x: VIEW_W / 2, y: 350 }));
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      rays.fillStyle(rarity.color, 0.25).fillTriangle(0, 0, Math.cos(a - 0.12) * 125, Math.sin(a - 0.12) * 125, Math.cos(a + 0.12) * 125, Math.sin(a + 0.12) * 125);
+    const middle = 334;
+    ui.disc(VIEW_W / 2, middle, 104, rarity.color);
+    // Sparkles circle the portrait: more of them the rarer the cat.
+    const count = 3 + catRarity(cat) * 3;
+    const orbit = ui.own(game.add.container(VIEW_W / 2, middle));
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
+      orbit.add(game.add.star(Math.cos(a) * 104, Math.sin(a) * 104, 4, 3, k % 2 ? 7 : 10, rarity.color));
     }
-    game.tweens.add({ targets: rays, angle: 360, duration: 9000, repeat: -1 });
-    const drawn = ui.own(drawCat(game, VIEW_W / 2, 350, 70, cat)).setScale(0);
+    if (!ui.reduceMotion) game.tweens.add({ targets: orbit, angle: 360, duration: 24000, repeat: -1 });
+    const drawn = ui.own(drawCat(game, VIEW_W / 2, middle + 8, 62, cat)).setScale(0);
     game.tweens.add({ targets: drawn, scale: 1, duration: 500, ease: 'Back.Out' });
-    ui.txt(VIEW_W / 2, 470, `${rarity.name.toUpperCase()} · ${catName(cat)}`, 26, hex(rarity.color), true).setOrigin(0.5);
-    ui.txt(VIEW_W / 2, 502, `This cat: +${catBonusPct(cat)} · Best cat bonus applied: +${bestCatBonusPct(game.s)}`, 17, GOLD).setOrigin(0.5);
-    if (reward) ui.txt(VIEW_W / 2, 530, `First discovery reward: ${reward.label}`, 15, MUTED).setOrigin(0.5);
-    ui.button(VIEW_W / 2, 572, 200, 46, 'Hello!', C.green, () => ui.closePanel(), 17, 'catLove');
+    ui.txt(VIEW_W / 2, 466, `${rarity.name.toUpperCase()} · ${catName(cat)}`, 26, hex(rarity.color), true).setOrigin(0.5);
+    ui.txt(VIEW_W / 2, 496, `This cat: +${catBonusPct(cat)} · Best cat bonus applied: +${bestCatBonusPct(game.s)}`, 17, GOLD).setOrigin(0.5);
+    if (reward) ui.txt(VIEW_W / 2, 521, `First discovery reward: ${reward.label}`, 15, MUTED).setOrigin(0.5);
+    ui.button(VIEW_W / 2, 568, 200, 46, 'Hello!', C.green, () => ui.closePanel(), 17, 'catLove');
   });
   // After the panel opens, so it waits in line and gets its own moment once the reveal closes.
   if (reward?.diamonds) ui.toast(`+${reward.diamonds} Diamond for discovering a ${catName(cat)}!`, 'diamond');
