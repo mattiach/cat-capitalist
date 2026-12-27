@@ -68,9 +68,10 @@ src/
    │  ├─ header.ts           Money, income, currency chips, buy-mode toggle
    │  ├─ sidebar.ts          Tab navigation with badges, favorite cat card
    │  ├─ catReveal.ts        Reveal shared by every single-cat unlock: the cat jumps out of a cardboard box
-   │  ├─ catStage.ts         Dark stage lit in a cat's rarity color, with the rarity's name on its edge
+   │  ├─ catStage.ts         Dark lit stage with a tag on its edge: a cat and its rarity, or a new hire
    │  ├─ accessoryTip.ts     First-accessory hint pointing at the Cat Lounge
    │  ├─ managerIntro.ts     Manager and super manager looks and hiring intros
+   │  ├─ desk.ts             A cat at its desk on a lit stage: new hires and investors
    │  ├─ peekingCat.ts       Living cat looking over the edge of a card, paws on top
    │  ├─ welcomeBack.ts      What the managers earned while the game was closed
    │  ├─ tour.ts             First-run welcome screen, and the guided tours of the game and of Cat Heaven
@@ -302,13 +303,14 @@ sequenceDiagram
 | `title` | Tab title plus right-aligned hint |
 | `floatText` | Short floating "+$123" feedback |
 | `newTag` | Small gold "NEW" pill for a freshly unlocked item |
-| `toast(message, kind, icon?, cue?)` | Game notification. `kind` picks the look (`info`, `tip`, `important`, `currency`, `cat`, `award`, `upgrade`, `music`, `rare`, `diamond`). `tip`, `important`, `rare` and `diamond` get the center banner; the others stack on the right, three at a time. Extras queue, everything waits while a modal is open, and notifications never block clicks |
+| `toast(message, kind, icon?, cue?)` | Game notification. `kind` picks the look (`info`, `tip`, `important`, `currency`, `cat`, `award`, `upgrade`, `music`, `rare`, `diamond`). `tip`, `important`, `rare` and `diamond` get the center banner; the others stack on the right, three at a time. Extras queue, everything waits while a modal is open (those already on screen hide and come back after it), and notifications never block clicks |
 | `notice(group, items, kind, icon?, cue?)` | Toast for events that come in bursts (level ups, upgrades, accessories, awards, fish, Diamonds). While one of the same group is on screen or in line, new events update it with a running total (`logic/notices.ts`) instead of queuing |
 | `openPanel` / `closePanel` | Modal dialog over a dimmed screen. Its last argument sets width and top, and `behind` draws cats looking over the top edge (see `ui/welcomeBack.ts`) |
 | `dialog` | The raised surface used by modals and the tour |
 | `recolor(text, color)` | Exported helper for per-frame text colors: skips Phaser's full text redraw when nothing changed |
 | `holdToasts(held)` | Keeps notifications in line while something other than a modal covers the page |
-| `turnPage(layer, dir, column, draw)` | Page change of every paginated list: the old page slips away, the new one comes in column by column from the side the player is heading to |
+| `turnPage(layer, dir, draw)` | Page change of every paginated list: the new page glides in as one piece, under a veil that fades away |
+| `unveil(top?, bottom?)` | The veil on its own, used when a tab opens |
 | `within` / `own` | Route newly created objects into a container |
 
 **Rendering layers (depth):**
@@ -471,7 +473,7 @@ The tab opens the first time a Tuna Cannery is bought, which also pays 1 Diamond
 
 ### Investors
 
-The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/data/investors.ts` lists each offer: capital, profit rate, 5 to 60 minutes of waiting, optional cooldown. An offer with `trade` is an exchange: the capital is spent and collecting pays Golden Fish or Diamonds instead, the slow steady source for the fish and Diamond cats. The capital is paid up front, the return is collected by hand, and only the profit counts toward lifetime earnings. Angel Cats multiply money profits by the same `angelMult` as business profits; trades pay the same at any point. *Invest all* starts every offer the money covers, priciest first. `State.investments` stores absolute timestamps, so waits and cooldowns run while the game is closed and a finished investment never expires. Ascending clears investments, so capital can't be carried into the next run. `balance.ts` fails if investors pass 10% of lifetime earnings.
+The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/data/investors.ts` lists each offer: capital, profit rate, 5 to 60 minutes of waiting, optional cooldown. An offer with `trade` is an exchange: the capital is spent and collecting pays Golden Fish or Diamonds instead, the slow steady source for the fish and Diamond cats. Once everything sold for that currency is owned (`needsCurrency`), the offer pays money instead, capital plus its `profitRate`; Diamonds also count until the last award for finding them. The terms are settled when collecting. The capital is paid up front, the return is collected by hand, and only the profit counts toward lifetime earnings. Angel Cats multiply money profits by the same `angelMult` as business profits; while they pay fish or Diamonds, trades pay the same at any point. *Invest all* starts every offer the money covers, priciest first. `State.investments` stores absolute timestamps, so waits and cooldowns run while the game is closed and a finished investment never expires. Ascending clears investments, so capital can't be carried into the next run. `balance.ts` fails if investors pass 10% of lifetime earnings.
 
 ### Pacing
 
