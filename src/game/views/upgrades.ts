@@ -50,9 +50,10 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
   countLabel.setColor(hex(C.pink));
   const list = UPGRADES.map((u, k) => ({ ...u, k })).filter((u) => !RETIRED_UPGRADE_NAMES.has(u.name)).sort((a, b) => a.cost - b.cost);
   const pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  // Open on the first page holding something new, so it can't be missed.
-  let page = pageOf(Math.max(0, list.findIndex((u) => game.isNew(u.k))));
-  let rows: { k: number; cost: number; btn: Button; card: Phaser.GameObjects.Rectangle; newTag: ReturnType<typeof ui.newTag> }[] = [];
+  // Open on the first page holding something new, or else something still to buy.
+  const firstNew = list.findIndex((u) => game.isNew(u.k));
+  let page = pageOf(Math.max(0, firstNew >= 0 ? firstNew : list.findIndex((u) => !game.s.upgrades[u.k])));
+  let rows: { k: number; cost: number; btn: Button; newTag: ReturnType<typeof ui.newTag> }[] = [];
   const pageLayer = ui.own(game.add.container(0, 0));
 
   const drawPage = () => {
@@ -62,17 +63,17 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
         const x = CX + (n < ROWS_PER_COLUMN ? 0 : ROW_W + 16);
         const y = ROW_TOP + (n % ROWS_PER_COLUMN) * ROW_GAP;
         const subtitle = u.target < 0 ? 'All profits x3' : `${BUSINESSES[u.target].name} profit x3`;
-        const { card, icon, buttonX, buttonY } = ui.itemRow(x, y, (ix, iy, r) => drawBusinessIcon(game, ix, iy, r, u.target), u.name, subtitle);
+        const { icon, buttonX, buttonY } = ui.itemRow(x, y, (ix, iy, r) => drawBusinessIcon(game, ix, iy, r, u.target), u.name, subtitle);
         const btn = ui.button(buttonX, buttonY, 140, 36, fmt(u.cost), C.green, () => {
           if (!buyUpgrade(game.s, u.k)) return ui.floatText(buttonX, y, 'Not enough money!', RED);
           game.clearNew(u.k);
           ui.pop(icon);
           ui.burst(x + 40, buttonY, C.gold);
-          ui.toast(`${u.name} purchased!`, 'upgrade', (ix, iy, size) => drawBusinessIcon(game, ix, iy, size, u.target));
+          ui.notice('upgrade', [{ name: u.name }], 'upgrade', (ix, iy, size) => drawBusinessIcon(game, ix, iy, size, u.target));
           game.save();
           refresh();
         }, 15);
-        return { k: u.k, cost: u.cost, btn, card, newTag: ui.newTag(x + 340, y + 18) };
+        return { k: u.k, cost: u.cost, btn, newTag: ui.newTag(x + 40, y + 62) };
       });
     });
   };
@@ -88,7 +89,7 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
     if (!bought.length) return ui.floatText(BUY_ALL_X, PAGER_Y - 24, 'Nothing affordable!', RED);
     bought.forEach((row) => game.clearNew(row.k));
     game.save();
-    ui.toast(bought.length === 1 ? `${UPGRADES[bought[0].k].name} purchased!` : `${bought.length} upgrades purchased!`, 'upgrade');
+    ui.notice('upgrade', bought.map((row) => ({ name: UPGRADES[row.k].name })), 'upgrade');
     refresh();
   }, 13, 'shoppingBag');
 
@@ -96,14 +97,12 @@ function runUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
     countLabel.setText(`Money · lost when you ascend · ${list.filter((u) => game.s.upgrades[u.k]).length}/${list.length} bought`);
     const hasNew = (test: (itemPage: number) => boolean) => list.some((u, order) => test(pageOf(order)) && game.isNew(u.k));
     showPager?.(page, pageCount, hasNew((p) => p < page), hasNew((p) => p > page));
-    rows.forEach(({ k, cost, btn, card, newTag }) => {
+    rows.forEach(({ k, cost, btn, newTag }) => {
       const bought = game.s.upgrades[k];
       newTag.setVisible(game.isNew(k));
-      if (bought) btn.setLabel('Purchased', 'check');
-      else btn.setLabel(fmt(cost));
-      btn.setDisabled(bought);
-      btn.setColor(bought ? C.purchased : game.s.money >= cost ? C.green : C.unavailable);
-      if (bought) card.setFillStyle(C.cardLight).setStrokeStyle(2, C.purchased);
+      if (bought) return btn.setOwned('Purchased');
+      btn.setLabel(fmt(cost));
+      btn.setColor(game.s.money >= cost ? C.green : C.unavailable);
     });
     buyPageButton.setVisible(!rows.every(({ k }) => game.s.upgrades[k]));
   };
