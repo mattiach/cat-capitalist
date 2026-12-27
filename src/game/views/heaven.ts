@@ -3,7 +3,7 @@ import { angelMult, angelsToClaim, ascend, ascendFish, canAscend, lifetimeForAng
 
 const multText = (angels: number) => { const m = angelMult(angels); return m < 1000 ? m.toFixed(m < 10 ? 2 : 0) : fmtCompact(m); };
 import { drawAngelCat } from '../art/drawCat.ts';
-import { C, CX, CY, GOLD, MUTED, VIEW_W, RED } from '../constants.ts';
+import { C, CX, CY, EDGE, GOLD, MUTED, VIEW_W, RED } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 
 const rewardText = (claim: number) => `+${claim} Angel Cats · +${ascendFish(claim)} Golden Fish`;
@@ -40,7 +40,8 @@ export function heavenView(game: GameScene) {
   ui.own(drawAngelCat(game, mx, CY + 150, 44));
   const labels = ['Angel Cats', 'Lifetime earnings', 'Ascend now for'];
   const rows = [CY + 250, CY + 294, CY + 338].map((y, i) => {
-    ui.txt(left, y, labels[i], 16, MUTED, true).setOrigin(0, 0.5);
+    if (i) ui.rect(mx, y - 22, right - left, 1, 0xffffff, 0, EDGE);
+    ui.txt(left, y, labels[i], 16, MUTED).setOrigin(0, 0.5);
     return ui.txt(right, y, '', 18, i === 2 ? GOLD : '#ffffff', true).setOrigin(1, 0.5);
   });
   ui.txt(mx, CY + 414, 'Ascending resets money, businesses, managers and upgrades.\nYou keep cats, accessories, awards, Golden Fish and Angel Cats.', 15, MUTED)
@@ -59,7 +60,7 @@ export function heavenView(game: GameScene) {
       ? `Ready! Your Angel Cat bonus grows from x${multText(game.s.angels)} to x${multText(game.s.angels + claim)} profit.`
       : `Ascending needs at least +${compact(minimum)} Angel Cats: earn ${fmt(lifetimeForAngels(game.s.angels - game.s.giftedAngels + minimum) - game.s.lifetime)} more.`);
     ascendButton.setDisabled(!ready);
-    ascendButton.setColor(ready ? C.orange : C.grey);
+    ascendButton.setColor(ready ? C.orange : C.unavailable);
     rows[0].setText(`${compact(game.s.angels)}/${MAX_ANGELS}  ·  x${multText(game.s.angels)} profit`);
     rows[1].setText(fmt(game.s.lifetime));
     rows[2].setText(`+${compact(claim)} Angel Cats  ·  +${compact(ascendFish(claim))} Fish`);
