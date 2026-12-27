@@ -2,9 +2,11 @@ import { BUSINESSES, MAX_BUSINESS_LEVEL } from '../../logic/data/businesses.ts';
 import { buy, cost, cycleTime, maxAffordable, nextMilestone, revenue } from '../../logic/economy.ts';
 import { SUPER_MULT } from '../../logic/data/superManagers.ts';
 import { fmt, fmtTime } from '../../logic/format.ts';
+import { hex } from '../art/color.ts';
 import { drawBusinessIcon } from '../art/businessIcon.ts';
 import { BUY_MODES, C, CX, CY, GOLD, MUTED, RED } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
+import { recolor } from '../ui/Ui.ts';
 
 const cardPos = (i: number) => ({ x: CX + (i < 5 ? 0 : 532), y: CY + (i % 5) * 122 });
 
@@ -36,10 +38,10 @@ function buyBusiness(game: GameScene, i: number, icon: Phaser.GameObjects.Contai
   if (leveledUp) {
     ui.floatText(x + 304, y + 30, 'Speed x2!');
     ui.burst(x + 54, y + 50, C.orange);
-    ui.toast(`${BUSINESSES[i].name} leveled up!`, 'upgrade', 'bolt', 'milestone');
+    ui.notice('levelUp', [{ name: BUSINESSES[i].name }], 'upgrade', 'bolt', 'milestone');
   }
   if (s.diamonds > before.diamonds) ui.toast('+1 Diamond · Super Managers unlocked!', 'diamond');
-  if (s.fish > before.fish) ui.toast(`+${s.fish - before.fish} Golden Fish · ${BUSINESSES[i].name} milestone`, 'currency', 'fish', 'fish');
+  if (s.fish > before.fish) ui.notice('fish', [{ name: `${BUSINESSES[i].name} milestone`, amount: s.fish - before.fish }], 'currency', 'fish', 'fish');
 }
 
 export function businessesView(game: GameScene) {
@@ -62,7 +64,7 @@ export function businessesView(game: GameScene) {
     const icon = ui.own(drawBusinessIcon(game, x + 54, y + 50, 33, i));
     const setHover = (active: boolean) => {
       icon.setScale(active ? 1.12 : 1);
-      ring.setStrokeStyle(active ? 3 : 0, active ? C.gold : C.cardLight, active ? 0.9 : 0);
+      ring.setStrokeStyle(2.5, active ? C.gold : C.cardLight);
     };
     ring.on('pointerover', () => setHover(true)).on('pointerout', () => setHover(false));
     const lock = ui.icon(x + 78, y + 74, 11, 'lock');
@@ -73,7 +75,7 @@ export function businessesView(game: GameScene) {
     const milestoneIcon = ui.icon(x + 502, y + 19, 7, 'bolt');
     ui.rect(x + 304, y + 53, 396, 30, C.dark, 10);
     const bar = ui.own(game.add.graphics());
-    const barText = ui.txt(x + 304, y + 53, '', 17, '#ffffff', true).setOrigin(0.5).setStroke('#1c1229', 4);
+    const barText = ui.txt(x + 304, y + 53, '', 17, '#ffffff', true).setOrigin(0.5).setStroke(hex(C.dark), 3);
     const buyBtn = ui.button(x + 226, y + 90, 240, 30, '', C.green, () => buyBusiness(game, i, icon), 15);
     ui.rect(x + 429, y + 90, 146, 30, C.dark, 10);
     const time = ui.txt(x + 429, y + 90, '', 17, '#ffffff', true).setOrigin(0.5);
@@ -97,24 +99,29 @@ export function businessesView(game: GameScene) {
       const active = b.running || b.manager;
       const boosted = Boolean(s.superManagers[i]);
       c.burst.setVisible(boosted);
-      c.name.setColor(boosted ? GOLD : '#ffffff').setText(boosted ? `${BUSINESSES[i].name} x${SUPER_MULT}` : BUSINESSES[i].name);
-      c.ring.setFillStyle(boosted ? C.dark : C.cardLight).setStrokeStyle(3, boosted ? C.gold : !b.owned ? C.grey : active ? C.orange : C.green);
+      recolor(c.name, boosted ? GOLD : b.owned ? '#ffffff' : MUTED).setText(boosted ? `${BUSINESSES[i].name} x${SUPER_MULT}` : BUSINESSES[i].name);
+      c.ring.setFillStyle(boosted || !b.owned ? C.dark : C.cardLight).setStrokeStyle(2.5, boosted ? C.gold : !b.owned ? C.cardLight : active ? C.orange : C.green);
       c.icon.setAlpha(b.owned ? 1 : 0.35);
       c.lock.setVisible(!b.owned);
       c.owned.setText(String(b.owned));
       c.milestone.setText(next ? `x2 speed at ${next}` : 'Max speed!');
       c.milestoneIcon.setX(c.x + 502 - c.milestone.width - 10);
       // very fast managed cycles just show a full bar
-      const w = 396 * (b.manager && t < 0.2 ? 1 : Math.min(1, b.progress / t));
+      const constant = b.manager && t < 0.2;
+      const w = 396 * (constant ? 1 : Math.min(1, b.progress / t));
       c.bar.clear();
       if (w >= 1) c.bar.fillStyle(boosted ? C.gold : b.manager ? C.pink : C.green).fillRoundedRect(c.x + 106, c.y + 38, w, 30, Math.min(10, w / 2));
       c.barText.setText(b.owned ? fmt(revenue(s, i)) : 'Locked');
+      // On a bar that stays full, dark text reads better than outlined white.
+      recolor(c.barText, constant ? hex(C.dark) : b.owned ? '#ffffff' : MUTED);
+      const outline = constant ? 0 : 3;
+      if (c.barText.style.strokeThickness !== outline) c.barText.setStroke(hex(C.dark), outline);
       const maxed = b.owned >= MAX_BUSINESS_LEVEL;
       if (maxed) c.buyBtn.setLabel('Max level', 'check');
       else c.buyBtn.setLabel(`${b.owned ? 'Buy' : 'Unlock'} x${n}   ${fmt(price)}`);
       c.buyBtn.setDisabled(maxed);
-      c.buyBtn.setColor(maxed ? C.grey : s.money >= price ? C.green : C.grey);
-      c.time.setText(b.owned ? fmtTime(active ? t - b.progress : t) : '--:--:--');
+      c.buyBtn.setColor(!maxed && s.money >= price ? C.green : C.unavailable);
+      recolor(c.time, b.owned ? '#ffffff' : MUTED).setText(b.owned ? fmtTime(active ? t - b.progress : t) : '--:--:--');
     });
     wasRunning = s.biz.map((b) => b.running);
   };
