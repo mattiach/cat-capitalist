@@ -3,7 +3,9 @@ const SUFFIX = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'
 
 export function fmt(n: number) {
   if (n < 1e6) return '$' + Math.floor(n).toLocaleString('en-US');
-  const tier = Math.floor(Math.log10(n) / 3);
+  let tier = Math.floor(Math.log10(n) / 3);
+  // $999,999,999 rounds up to 1000.00 M: that is $1.00 B.
+  if (Number((n / 1000 ** tier).toFixed(2)) >= 1000) tier++;
   if (tier >= SUFFIX.length) return '$' + n.toExponential(2);
   return `$${(n / 1000 ** tier).toFixed(2)} ${SUFFIX[tier]}`;
 }

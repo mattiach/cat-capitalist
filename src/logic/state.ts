@@ -1,5 +1,6 @@
 import { BUSINESSES } from './data/businesses.ts';
 import { ACCESSORIES } from './data/accessories.ts';
+import { BREEDS, COATS } from './data/cats.ts';
 import { hasPerk } from './data/permanentUpgrades.ts';
 
 export type BizState = { owned: number; progress: number; running: boolean; manager: boolean };
@@ -180,7 +181,8 @@ export function parseSaveData(raw: string): State | undefined {
     s.cats.forEach((cat) => {
       for (const slot of ['head', 'face', 'neck'] as const) {
         const index = cat[slot];
-        if (ACCESSORIES[index]?.retired) { cat[slot] = -1; continue; }
+        // Unknown items (an edited save, or one from a newer version) can't be drawn: take them off.
+        if (index >= 0 && (!ACCESSORIES[index] || ACCESSORIES[index].retired)) { cat[slot] = -1; continue; }
         const newSlot = ACCESSORIES[index]?.slot;
         if (index >= 0 && newSlot && newSlot !== slot) {
           if (cat[newSlot] < 0) cat[newSlot] = index;
@@ -189,6 +191,11 @@ export function parseSaveData(raw: string): State | undefined {
       }
     });
     if (!Number.isInteger(s.favorite) || s.favorite < 0 || s.favorite >= s.cats.length) return undefined;
+    // Cats of an unknown breed or coat can't be drawn either: leave them out and keep the rest of the save.
+    const favorite = s.cats[s.favorite];
+    s.cats = s.cats.filter((cat) => BREEDS[cat.breed] && COATS[cat.coat]);
+    if (!s.cats.length) return undefined;
+    s.favorite = Math.max(0, s.cats.indexOf(favorite));
     if (!Array.isArray(s.redeemedCheats) || !s.redeemedCheats.every((code) => typeof code === 'string')) return undefined;
     if (!('cheatsUnlocked' in parsed)) {
       s.cheatsUnlocked = s.biz.some((business) => business.manager) || s.redeemedCheats.includes('LION');
