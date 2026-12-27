@@ -9,7 +9,7 @@ import { incomeRate, profitMult } from '../../logic/economy.ts';
 import { fmt, fmtCompact, fmtDuration } from '../../logic/format.ts';
 import { parseSaveData, restartedState, type State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
-import { idleCat } from '../art/idleCat.ts';
+import { drawCat } from '../art/drawCat.ts';
 import { C, CX, CY, EDGE, GOLD, MUTED, RED, VIEW_H, VIEW_W } from '../constants.ts';
 import type { GameScene } from '../GameScene.ts';
 import { clearSave } from '../save.ts';
@@ -42,7 +42,7 @@ function hero(game: GameScene, top: number) {
   const cat = game.s.cats[game.s.favorite] ?? game.s.cats[0];
   const rarity = RARITIES[catRarity(cat)].color;
   ui.disc(CX + 94, top + 86, 66, rarity);
-  ui.own(idleCat(game, CX + 94, top + 94, 40, cat));
+  ui.own(drawCat(game, CX + 94, top + 94, 40, cat));
   ui.txt(CX + 190, top + 26, catName(cat), 17, hex(rarity), true);
   ui.txt(CX + 190, top + 62, 'Lifetime earnings', 15, MUTED);
   const lifetime = ui.txt(CX + 190, top + 80, '', 48, GOLD, true);
