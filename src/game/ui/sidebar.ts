@@ -21,6 +21,8 @@ const NAV_TABS = TABS.filter((tab) => tab.id !== 'cheats');
 /** Each of these starts a new group of rows, set apart by a gap and a thin line. */
 const SECTION_STARTS = ['upgrades', 'cattery'].map((id) => NAV_TABS.findIndex((tab) => tab.id === id));
 const SECTION_GAP = 14;
+/** Width of the game's name: nearly the whole sidebar. */
+const TITLE_W = 186;
 export const CAT_CARD = { x: 12, y: 494, w: 176, h: 214 };
 /** Middle of the free space between the title and the cat card; the rows are centered on it. */
 const NAV_MIDDLE = 286;
@@ -43,7 +45,14 @@ export function createSidebar(game: GameScene): Sidebar {
   const { ui } = game;
   game.add.rectangle(100 - BLEED / 2, VIEW_H / 2, 200 + BLEED, VIEW_H + BLEED * 2, C.side);
   game.add.rectangle(199.5, VIEW_H / 2, 1, VIEW_H + BLEED * 2, 0xffffff, EDGE);
-  ui.txt(100, 46, 'Cat Capitalist', 26, hex(C.orange), true).setOrigin(0.5);
+  // One line across the sidebar: it stands out through weight, height and two colors instead of size.
+  const words = ([['Cat', '#ffe9cf'], ['Capitalist', hex(C.orange)]] as const).map(([word, color]) =>
+    ui.txt(0, 44, word, 26, color, true).setFontStyle('700').setShadow(0, 3, '#0a0512', 4, false, true).setOrigin(0, 0.5));
+  const gap = 6;
+  const fit = TITLE_W / (words[0].width + gap + words[1].width);
+  words.forEach((word) => word.setScale(fit, fit * 1.25));
+  words[0].setX(100 - TITLE_W / 2);
+  words[1].setX(words[0].x + words[0].displayWidth + gap * fit);
 
   SECTION_STARTS.forEach((start) => game.add.rectangle(100, navY(start) - 15.5 - SECTION_GAP / 2, 152, 1, 0xffffff, EDGE));
 
