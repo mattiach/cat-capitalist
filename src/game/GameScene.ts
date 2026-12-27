@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { checkAwards } from '../logic/awards.ts';
-import type { IconName } from '../logic/data/iconNames.ts';
 import { hasManager, managerCost, superManagersOpen, tick, YARN_BONUS } from '../logic/economy.ts';
 import { fmt } from '../logic/format.ts';
 import { canVisitHeaven } from '../logic/prestige.ts';
@@ -13,7 +12,7 @@ import type { State } from '../logic/state.ts';
 import { isVictory } from '../logic/victory.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.ts';
 import { drawWalkingCat } from './art/drawCat.ts';
-import { BLEED, C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
+import { C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
 import { MusicPlayer } from './music.ts';
 import { readSave, writeSave, SAVE_KEY } from './save.ts';
 import { Sfx } from './sfx.ts';
@@ -22,8 +21,9 @@ import { createHeader } from './ui/header.ts';
 import { showAccessoryTip } from './ui/accessoryTip.ts';
 import { showVictory } from './ui/victory.ts';
 import { showManagerIntro } from './ui/managerIntro.ts';
-import { createSidebar, tabRowY, type Sidebar } from './ui/sidebar.ts';
+import { createSidebar, type Sidebar } from './ui/sidebar.ts';
 import { backdrop } from './ui/skin.ts';
+import { runTour, type Tour } from './ui/tour.ts';
 import { Ui } from './ui/Ui.ts';
 import { createWindowControls } from './ui/windowControls.ts';
 import { TABS, type Tab } from './views/index.ts';
@@ -41,8 +41,8 @@ export class GameScene extends Phaser.Scene {
   private refreshHeader!: () => void;
   private view?: Phaser.GameObjects.Container;
   private viewUpdate?: () => void;
-  private tourLayer?: Phaser.GameObjects.Container;
-  get touring() { return !!this.tourLayer; }
+  private tour?: Tour;
+  get touring() { return !!this.tour; }
   private flyingCats = new Set<Phaser.GameObjects.Container>();
   private yarnBonusTimer?: Phaser.Time.TimerEvent;
   private straySpawnTimer?: Phaser.Time.TimerEvent;
@@ -132,8 +132,8 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: 1000, loop: true, callback: () => this.awardTick() });
     scheduleStray(this, Phaser.Math.Between(20000, 40000));
     this.save();
-    this.scheduleYarnBonus();
     if (!this.s.homeTourComplete) this.startTour('home');
+    this.scheduleYarnBonus();
     testStorage();
 
     // Phaser pauses in hidden tabs: save on hide, pay out the missed time on return.
@@ -173,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshHeader();
     this.sidebar.refresh();
     this.viewUpdate?.();
+    this.tour?.update();
   }
 
   save() {
@@ -278,66 +279,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   startTour(which: 'home' | 'heaven') {
-    const isHome = which === 'home';
-    const steps: [icon: IconName, title: string, body: string][] = isHome
-      ? [
-          ['catFace', 'Welcome to Cat Capitalist!', 'A game about making money so we can spend every last cent on our beloved cats and collect them all. Fiscal responsibility has left the building.'],
-          ['yarn', 'Your first business', 'Click the Yarn Ball Stand to earn money. You can buy more levels of every business to make it pay more.'],
-          ['tie', 'Let the cats work', 'Hire a manager to automate a business, so it keeps earning while you focus on your empire.'],
-        ]
-      : [
-          ['halo', 'Welcome to Cat Heaven', 'Angel Cats give a permanent profit bonus, and each ascension adds more.'],
-          ['star', 'When to reset?', 'Ascending resets your money, businesses, managers and upgrades. Your collection and permanent progress stay. Ascend when the Angel Cats are worth more than the run you leave behind.'],
-        ];
-    let step = 0;
-    const finish = () => {
-      if (isHome) this.s.homeTourComplete = true;
+    this.ui.holdToasts(true); // they would run out unseen under the tour
+    this.tour = runTour(this, which, () => {
+      this.tour = undefined;
+      if (which === 'home') this.s.homeTourComplete = true;
       else this.s.heavenTourComplete = true;
       this.save();
-      this.tourLayer?.destroy();
-      this.tourLayer = undefined;
-    };
-    const draw = () => {
-      this.tourLayer?.destroy();
-      this.tourLayer = this.add.container(0, 0).setDepth(20);
-      const focus = isHome
-        ? step === 1 ? { x: 208, y: 100, w: 532, h: 128 } : step === 2 ? { x: 10, y: tabRowY('managers') - 17, w: 180, h: 34 } : undefined
-        : step === 0 ? { x: 890, y: 26, w: 198, h: 44 } : { x: 600, y: 588, w: 280, h: 60 };
-      this.ui.within(this.tourLayer, () => {
-        if (focus) {
-          const shade = (left: number, top: number, right: number, bottom: number) =>
-            this.ui.rect((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, C.scrim, 0, 0.76);
-          shade(-BLEED, -BLEED, VIEW_W + BLEED, focus.y);
-          shade(-BLEED, focus.y + focus.h, VIEW_W + BLEED, VIEW_H + BLEED);
-          shade(-BLEED, focus.y, focus.x, focus.y + focus.h);
-          shade(focus.x + focus.w, focus.y, VIEW_W + BLEED, focus.y + focus.h);
-          this.ui.rect(focus.x + focus.w / 2, focus.y + focus.h / 2, focus.w + 8, focus.h + 8, C.gold, 12, 0)
-            .setStrokeStyle(3, C.gold, 1);
-        } else {
-          this.ui.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W + BLEED * 2, VIEW_H + BLEED * 2, C.scrim, 0, 0.76);
-        }
-        const w = focus ? 480 : 760;
-        const h = 244;
-        const x = focus ? (focus.x < 200 ? 450 : 990) : VIEW_W / 2;
-        const y = focus ? (step === 2 && isHome ? 214 : step === 1 && isHome ? 164 : 350) : VIEW_H / 2;
-        this.ui.dialog(x, y, w, h);
-        this.ui.iconText(x, y - 78, steps[step][0], 16, steps[step][1], 25, '#ffffff', true);
-        this.ui.txt(x, y - 20, steps[step][2], 17, '#ffffff').setOrigin(0.5)
-          .setWordWrapWidth(w - 48).setAlign('center');
-        const nextButton = this.ui.button(x + 105, y + 78, 180, 44, '', C.green, () => {
-          if (++step === steps.length) finish(); else draw();
-        });
-        if (step === steps.length - 1) nextButton.setLabel('Let’s go!');
-        else nextButton.setLabel('Next', 'arrowRight', true);
-        this.ui.button(x - 105, y + 78, 160, 44, 'Skip tour', C.grey, finish);
-        this.ui.button(x + w / 2 - 22, y - h / 2 + 20, 34, 34, '', C.grey, finish, 17, 'close');
-      });
-    };
-    draw();
+      this.ui.holdToasts(false);
+      this.scheduleYarnBonus();
+    });
   }
 
   scheduleYarnBonus() {
-    if (!this.s.yarnBonusAt || this.s.yarnBonusClaimed || this.s.yarnBonusSpawned) return;
+    // The tour covers the page, so the bonus cat waits for its end.
+    if (this.touring || !this.s.yarnBonusAt || this.s.yarnBonusClaimed || this.s.yarnBonusSpawned) return;
     this.yarnBonusTimer = this.time.delayedCall(Math.max(0, this.s.yarnBonusAt - Date.now()), () => {
       this.yarnBonusTimer = undefined;
       if (this.s.yarnBonusClaimed || this.s.yarnBonusSpawned) return;

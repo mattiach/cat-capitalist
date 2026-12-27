@@ -73,6 +73,7 @@ export class Ui {
   get hasPanel() { return !!this.panel; }
   private toastQueue: ToastRequest[] = [];
   private toastCards: ToastCard[] = [];
+  private toastsHeld = false;
   private banner?: { request: ToastRequest; remove: () => void };
 
   constructor(scene: Phaser.Scene, sfx: Sfx) {
@@ -396,8 +397,14 @@ export class Ui {
     return true;
   }
 
+  /** Keeps notifications in line while something other than a modal covers the page. */
+  holdToasts(held: boolean) {
+    this.toastsHeld = held;
+    if (!held) this.pumpToasts();
+  }
+
   private pumpToasts() {
-    if (this.panel) return;
+    if (this.panel || this.toastsHeld) return;
     this.toastQueue = this.toastQueue.filter((request) => {
       if (this.joinShown(request)) return false;
       const big = TOASTS[request.kind].big;
