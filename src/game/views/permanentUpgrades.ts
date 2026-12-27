@@ -14,9 +14,10 @@ const pageOf = (order: number) => Math.floor(order / PAGE_SIZE);
 export function permanentUpgradesList(game: GameScene, countLabel: Phaser.GameObjects.Text) {
   const { ui } = game;
   countLabel.setColor(GOLD);
-  // Open on the first page holding something new, so it can't be missed.
-  let page = pageOf(Math.max(0, ORDER.findIndex((k) => game.isNew(`p${k}`))));
-  let cards: { i: number; card: Phaser.GameObjects.Rectangle; btn: Button; requirement: Phaser.GameObjects.Text; newTag: ReturnType<typeof ui.newTag> }[] = [];
+  // Open on the first page holding something new, or else something still to buy.
+  const firstNew = ORDER.findIndex((k) => game.isNew(`p${k}`));
+  let page = pageOf(Math.max(0, firstNew >= 0 ? firstNew : ORDER.findIndex((k) => !game.s.permanentUpgrades[k])));
+  let cards: { i: number; btn: Button; requirement: Phaser.GameObjects.Text; newTag: ReturnType<typeof ui.newTag> }[] = [];
   const pageLayer = ui.own(game.add.container(0, 0));
 
   const drawPage = () => {
@@ -26,14 +27,14 @@ export function permanentUpgradesList(game: GameScene, countLabel: Phaser.GameOb
         const upgrade = PERMANENT_UPGRADES[i];
         const x = CX + (n < ROWS_PER_COLUMN ? 0 : ROW_W + 16);
         const y = ROW_TOP + (n % ROWS_PER_COLUMN) * ROW_GAP;
-        const { card, note, buttonX, buttonY } = ui.itemRow(x, y, upgrade.icon, upgrade.name, upgrade.description, true);
+        const { note, buttonX, buttonY } = ui.itemRow(x, y, upgrade.icon, upgrade.name, upgrade.description, true);
         const btn = ui.button(buttonX, buttonY, 140, 36, '', C.green, () => {
           if (!buyPermanentUpgrade(game.s, i)) return ui.floatText(buttonX, y, 'Need more Golden Fish!', RED);
           game.clearNew(`p${i}`);
           game.save();
           ui.toast(`${upgrade.name} unlocked permanently!`, 'upgrade', upgrade.icon, 'permanent');
         }, 15);
-        return { i, card, btn, requirement: note, newTag: ui.newTag(x + 340, y + 18) };
+        return { i, btn, requirement: note, newTag: ui.newTag(x + 40, y + 62) };
       });
     });
   };
@@ -48,18 +49,17 @@ export function permanentUpgradesList(game: GameScene, countLabel: Phaser.GameOb
     countLabel.setText(`Golden Fish · kept when you ascend · ${ORDER.filter((k) => game.s.permanentUpgrades[k]).length}/${ORDER.length} owned`);
     const hasNew = (test: (itemPage: number) => boolean) => ORDER.some((k, order) => test(pageOf(order)) && game.isNew(`p${k}`));
     showPager(page, PAGE_COUNT, hasNew((p) => p < page), hasNew((p) => p > page));
-    cards.forEach(({ i, card, btn, requirement, newTag }) => {
+    cards.forEach(({ i, btn, requirement, newTag }) => {
       const purchased = game.s.permanentUpgrades[i];
       const lock = purchased ? undefined : permanentUpgradeLock(game.s, i);
       requirement.setText(lock ?? '');
       requirement.setScale(Math.min(1, 270 / Math.max(1, requirement.width)));
       newTag.setVisible(game.isNew(`p${i}`));
-      if (purchased) btn.setLabel('Unlocked', 'check');
-      else if (lock) btn.setLabel('Locked', 'lock');
+      if (purchased) return btn.setOwned('Unlocked');
+      if (lock) btn.setLabel('Locked', 'lock');
       else btn.setLabel(String(PERMANENT_UPGRADES[i].cost), 'fish');
-      btn.setDisabled(purchased || lock !== undefined);
-      btn.setColor(purchased ? C.purchased : !lock && game.s.fish >= PERMANENT_UPGRADES[i].cost ? C.green : C.unavailable);
-      if (purchased) card.setFillStyle(C.cardLight).setStrokeStyle(2, C.purchased);
+      btn.setDisabled(lock !== undefined);
+      btn.setColor(!lock && game.s.fish >= PERMANENT_UPGRADES[i].cost ? C.green : C.unavailable);
     });
   };
 }
