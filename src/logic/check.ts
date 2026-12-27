@@ -6,18 +6,18 @@ import { spend } from './state.ts';
 // Run with: node src/logic/check.ts
 import { AWARD_GROUPS, AWARDS, checkAwards } from './awards.ts';
 import { addCatToCollection, bestCatBonus, buyAccessory, buyListedCat, catBonus, catListing, catRarity, collectionBonus, cycleAccessory, findableCatCombos } from './collection.ts';
-import { BREEDS, COATS } from './data/cats.ts';
-import { DIAMOND_CATS, STRAY_DIAMOND_CHANCE } from './data/diamonds.ts';
+import { BREEDS, COATS, FISH_CATS } from './data/cats.ts';
+import { DIAMOND_CATS, DIAMOND_GOAL, STRAY_DIAMOND_CHANCE } from './data/diamonds.ts';
 import { buyTrack, changeVolume, currentTrack, MUSIC_TRACKS, ownsTrack, selectTrack, stepTrack, toggleMusic, trackCost, trackPrice } from './music.ts';
 import { CHEATS, redeemCheat } from './cheats.ts';
 import { ACCESSORIES, isPremiumAccessory, SLOTS } from './data/accessories.ts';
 import { BUSINESSES, MAX_BUSINESS_LEVEL, MILESTONES } from './data/businesses.ts';
 import { CAT_SHOP_BUSINESS_COUNT, CAT_SHOP_BUSINESS_LEVEL, CAT_SHOP_EARLY_MULTIPLIER, CAT_SHOP_EARLY_PURCHASES, CAT_SHOP_PRICE_MULTIPLIER } from './data/catShop.ts';
-import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
 import { INVESTORS } from './data/investors.ts';
 import { SUPER_MANAGERS, SUPER_MULT, SUPER_ZOOMIES_TIME } from './data/superManagers.ts';
 import { UPGRADES } from './data/upgrades.ts';
-import { collectInvestment, investAll, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
+import { activeTrade, collectInvestment, investAll, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
 import { buy, buyPermanentUpgrade, buyUpgrade, cost, cycleTime, hire, hireSuper, incomeRate, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT, ZOOMIES_TIME, zoomiesDuration } from './economy.ts';
 import { fmt, fmtCompact, fmtDuration, fmtTime, superRewardText } from './format.ts';
 import { accessoryTipDue, affordableForever, affordableSuper, autoHireFirstManager, dueHints, FREE_MANAGER_LEVEL, HINT_REPEAT, managerTipDue, managerTipTarget, pickHint } from './tips.ts';
@@ -492,6 +492,52 @@ for (const currency of ['fish', 'diamonds'] as const) {
   tr.money = trader.cost;
   const done = trader.minutes * 60000;
   ok(startInvestment(tr, trader, 0) && tr.money === 0 && collectInvestment(tr, trader, done) && tr.money === 0 && tr.lifetime === 0 && tr[currency] === trader.trade!.amount && (currency === 'fish' || tr.diamondsFound === trader.trade!.amount), `trading money pays ${currency}, no money back`);
+}
+// trades: once nothing is left to buy with their currency, they pay money like any other offer
+{
+  const fishTrader = INVESTORS.find((item) => item.trade?.currency === 'fish')!;
+  const diamondTrader = INVESTORS.find((item) => item.trade?.currency === 'diamonds')!;
+  const owns = (list: { breed: number; coat: number }[]) => list.map(({ breed, coat }) => ({ breed, coat, head: -1, face: -1, neck: -1 }));
+  const rich = () => ({ ...newState(), superManagers: [true], money: 1e30 });
+  const fishDone = () => ({ ...rich(), cats: owns(FISH_CATS), permanentUpgrades: PERMANENT_UPGRADES.map((u) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name)) });
+  const diamondsDone = () => ({ ...rich(), cats: owns(DIAMOND_CATS), accessories: ACCESSORIES.map((a) => Boolean(a.diamondCost)), diamondsFound: DIAMOND_GOAL });
+  const trades = (state: State, item: typeof fishTrader) => activeTrade(state, item) !== undefined;
+
+  ok(trades(rich(), fishTrader) && trades(rich(), diamondTrader), 'trades pay their currency while something is left to buy');
+  ok(!trades(fishDone(), fishTrader) && trades(fishDone(), diamondTrader), 'fish trades turn to money on their own, retired upgrades aside');
+  ok(!trades(diamondsDone(), diamondTrader) && trades(diamondsDone(), fishTrader), 'Diamond trades turn to money on their own');
+  FISH_CATS.forEach((_, k) => ok(trades({ ...fishDone(), cats: owns(FISH_CATS.filter((__, i) => i !== k)) }, fishTrader), 'one Golden Fish cat missing keeps the fish trades'));
+  const lastUpgrade = fishDone();
+  lastUpgrade.permanentUpgrades[0] = false;
+  ok(trades(lastUpgrade, fishTrader), 'one permanent upgrade missing keeps the fish trades');
+  DIAMOND_CATS.forEach((_, k) => ok(trades({ ...diamondsDone(), cats: owns(DIAMOND_CATS.filter((__, i) => i !== k)) }, diamondTrader), 'one Diamond cat missing keeps the Diamond trades'));
+  const lastPiece = diamondsDone();
+  lastPiece.accessories[ACCESSORIES.findIndex((a) => a.diamondCost)] = false;
+  ok(trades(lastPiece, diamondTrader), 'one Diamond accessory missing keeps the Diamond trades');
+  ok(trades({ ...diamondsDone(), diamondsFound: DIAMOND_GOAL - 1 }, diamondTrader), 'Diamond trades go on until the last Diamond award');
+
+  for (const [make, currency] of [[fishDone, 'fish'], [diamondsDone, 'diamonds']] as const) {
+    for (const trader of INVESTORS.filter((item) => item.trade?.currency === currency)) {
+      const paid = { ...make(), angels: 10, money: trader.cost };
+      const profit = investorProfit(paid, trader);
+      ok(profit > 0 && near(investorReturn(paid, trader), trader.cost + profit), `${trader.name} offers money back with a profit`);
+      ok(startInvestment(paid, trader, 0) && paid.money === 0, `${trader.name} still takes the capital`);
+      // Counted from here: with every upgrade owned, paying the capital is a purchase that can find a lucky fish.
+      const before = { fish: paid.fish, diamonds: paid.diamonds, found: paid.diamondsFound };
+      ok(collectInvestment(paid, trader, trader.minutes * 60000), `${trader.name} pays at the end`);
+      ok(near(paid.money, trader.cost + profit) && near(paid.lifetime, profit), `${trader.name} pays capital plus profit, only the profit is earnings`);
+      ok(paid.fish === before.fish && paid.diamonds === before.diamonds && paid.diamondsFound === before.found, `${trader.name} pays no fish or Diamonds any more`);
+    }
+  }
+  // Bought the last thing while the trade was running: it pays money at the end.
+  const midway = { ...rich(), money: fishTrader.cost };
+  startInvestment(midway, fishTrader, 0);
+  Object.assign(midway, { cats: fishDone().cats, permanentUpgrades: fishDone().permanentUpgrades });
+  ok(collectInvestment(midway, fishTrader, fishTrader.minutes * 60000) && midway.fish === 0 && midway.money > fishTrader.cost, 'a trade under way pays money if its currency lost its use');
+  // The Diamond that completes the last award is still paid as a Diamond, and as nothing else.
+  const finishing = { ...diamondsDone(), diamondsFound: DIAMOND_GOAL - 1, money: diamondTrader.cost };
+  startInvestment(finishing, diamondTrader, 0);
+  ok(collectInvestment(finishing, diamondTrader, diamondTrader.minutes * 60000) && finishing.diamonds === diamondTrader.trade!.amount && finishing.money === 0, 'the last Diamond needed is paid as a Diamond only');
 }
 const invOld = load(JSON.stringify({ money: 5, biz: newState().biz }));
 ok(Object.keys(invOld.investments).length === 0 && invOld.superManagers.length === 0 && invOld.giftedAngels === 0, 'old saves load with no investments');

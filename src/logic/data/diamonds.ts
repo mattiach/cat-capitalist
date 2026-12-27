@@ -3,6 +3,9 @@ export const STRAY_DIAMOND_CHANCE = 0.01;
 /** Paid once per cat, the first time a Legendary cat that has no Diamond price is discovered. */
 export const LEGENDARY_DISCOVERY_DIAMONDS = 1;
 
+/** Diamonds to find, ever, for the last Diamond award. */
+export const DIAMOND_GOAL = 100;
+
 /** Cats sold in the Cat Lounge for Diamonds. Add a row to sell another breed + coat combination. */
 export const DIAMOND_CATS = [
   { breed: 2, coat: 6, price: 3 }, // Lilac Siamese

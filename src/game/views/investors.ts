@@ -1,6 +1,6 @@
 import { INVESTORS, type Investor } from '../../logic/data/investors.ts';
 import { fmt, fmtTime } from '../../logic/format.ts';
-import { collectInvestment, investAll, investorProfit, investorReturn, investorStatus, investorTimeLeft, startInvestment } from '../../logic/investors.ts';
+import { activeTrade, collectInvestment, investAll, investorProfit, investorReturn, investorStatus, investorTimeLeft, startInvestment } from '../../logic/investors.ts';
 import type { State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
@@ -11,7 +11,7 @@ import { recolor } from '../ui/Ui.ts';
 const H = 470;
 /** What collecting pays, as an icon, a label and its color. */
 function payout(s: State, investor: Investor) {
-  const { trade } = investor;
+  const trade = activeTrade(s, investor);
   if (trade?.currency === 'fish') return { icon: 'fish', text: `${trade.amount} Golden Fish`, color: '#ffb347' } as const;
   if (trade) return { icon: 'diamond', text: `${trade.amount} ${trade.amount === 1 ? 'Diamond' : 'Diamonds'}`, color: hex(C.diamond) } as const;
   return { icon: 'coins', text: `${fmt(investorReturn(s, investor))} (+${fmt(investorProfit(s, investor))})`, color: GOLD } as const;
@@ -24,14 +24,15 @@ function confirmInvestment(game: GameScene, investor: Investor) {
   const { ui } = game;
   const top = VIEW_H / 2 - H / 2;
   const cx = VIEW_W / 2;
+  const trade = activeTrade(game.s, investor);
   ui.openPanel(investor.name, investor.description, H, () => {
     ui.disc(cx, top + 165, 65);
     ui.own(drawCat(game, cx, top + 168, 50, investor.look));
     const get = payout(game.s, investor);
     const rows = [
       ['You pay', fmt(investor.cost)],
-      ['You get', investor.trade ? get.text : fmt(investorReturn(game.s, investor))],
-      [investor.trade ? 'Money back' : 'Net profit', investor.trade ? 'None, it is a trade' : `+${fmt(investorProfit(game.s, investor))}`],
+      ['You get', trade ? get.text : fmt(investorReturn(game.s, investor))],
+      [trade ? 'Money back' : 'Net profit', trade ? 'None, it is a trade' : `+${fmt(investorProfit(game.s, investor))}`],
       ['Ready in', `${investor.minutes} min`],
       ['Cooldown after collecting', investor.cooldownMinutes ? `${investor.cooldownMinutes} min` : 'None'],
     ];
@@ -39,7 +40,7 @@ function confirmInvestment(game: GameScene, investor: Investor) {
       ui.txt(cx - 200, top + 244 + k * 25, label, 16, MUTED).setOrigin(0, 0.5);
       ui.txt(cx + 200, top + 244 + k * 25, value, 16, k === 1 ? get.color : '#ffffff', true).setOrigin(1, 0.5);
     });
-    ui.button(cx, top + 418, 240, 50, investor.trade ? 'Trade' : 'Invest', C.green, () => {
+    ui.button(cx, top + 418, 240, 50, trade ? 'Trade' : 'Invest', C.green, () => {
       if (!startInvestment(game.s, investor, Date.now())) return ui.floatText(cx, top + 386, 'Not enough money!', RED);
       game.save();
       game.sfx.play('purchase');
@@ -90,19 +91,22 @@ export function investorsView(game: GameScene) {
         if (game.s.money < investor.cost) return ui.floatText(x + 425, y + 44, 'Not enough money!', RED);
         return confirmInvestment(game, investor);
       }
+      const trade = activeTrade(game.s, investor);
       if (state === 'ready' && collectInvestment(game.s, investor, now)) {
         game.save();
         ui.burst(x + 50, y + 66, C.gold);
-        if (investor.trade?.currency === 'diamonds') ui.toast(`${investor.name} paid ${get.text}`, 'diamond');
-        else ui.toast(`${investor.name} paid ${get.text}`, 'currency', get.icon, investor.trade ? 'fish' : 'collect', undefined, CY + 60);
+        if (trade?.currency === 'diamonds') ui.toast(`${investor.name} paid ${get.text}`, 'diamond');
+        else ui.toast(`${investor.name} paid ${get.text}`, 'currency', get.icon, trade ? 'fish' : 'collect', undefined, CY + 60);
       }
     }, 15);
-    return { investor, x, y, card, status, track, bar, btn };
+    return { investor, trade: activeTrade(game.s, investor), x, y, card, status, track, bar, btn };
   });
 
   return () => {
     const now = Date.now();
-    cards.forEach(({ investor, x, y, card, status, track, bar, btn }) => {
+    // Collecting can earn the last award a trade was for: the cards then have new terms to show.
+    if (cards.some(({ investor, trade }) => trade !== activeTrade(game.s, investor))) return game.rebuild();
+    cards.forEach(({ investor, trade, x, y, card, status, track, bar, btn }) => {
       const state = investorStatus(game.s, investor.id, now);
       const left = investorTimeLeft(game.s, investor.id, now);
       const affordable = game.s.money >= investor.cost;
@@ -116,7 +120,7 @@ export function investorsView(game: GameScene) {
       const total = state === 'investing' ? investor.minutes * 60 : state === 'cooldown' ? investor.cooldownMinutes * 60 : 0;
       const filled = state === 'ready' ? 1 : total ? (state === 'investing' ? 1 - left / total : left / total) : 0;
       if (filled * 150 >= 1) bar.fillStyle(state === 'cooldown' ? C.grey : state === 'ready' ? C.gold : C.pink).fillRoundedRect(x + 350, y + 40, filled * 150, 8, Math.min(4, filled * 75));
-      btn.setLabel(state === 'available' ? (investor.trade ? 'Trade' : 'Invest') : state === 'ready' ? 'Collect' : fmtTime(left));
+      btn.setLabel(state === 'available' ? (trade ? 'Trade' : 'Invest') : state === 'ready' ? 'Collect' : fmtTime(left));
       btn.setDisabled(state === 'investing' || state === 'cooldown');
       btn.setColor(state === 'ready' ? C.gold : state === 'available' && affordable ? C.green : C.unavailable);
     });

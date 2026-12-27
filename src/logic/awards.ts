@@ -1,5 +1,6 @@
 import { breedsFound, catRarity, diamondCat, fishCat, TOTAL_CAT_COMBINATIONS } from './collection.ts';
 import { ownsEveryAccessory } from './data/accessories.ts';
+import { DIAMOND_GOAL } from './data/diamonds.ts';
 import { BREEDS } from './data/cats.ts';
 import { SUPER_MANAGERS, TUNA_CANNERY } from './data/superManagers.ts';
 import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
@@ -42,7 +43,7 @@ export const AWARDS: Award[] = [
   { name: 'Shiny Handful', icon: 'diamondRing', desc: 'Find 5 Diamonds', fish: 40, group: 'Diamonds', check: (s) => s.diamondsFound >= 5 },
   { name: 'Gem Collector', icon: 'pouch', desc: 'Find 10 Diamonds', fish: 75, group: 'Diamonds', check: (s) => s.diamondsFound >= 10 },
   { name: 'Diamond Hoard', icon: 'treasureChest', desc: 'Find 50 Diamonds', fish: 150, group: 'Diamonds', check: (s) => s.diamondsFound >= 50 },
-  { name: 'Living Legend', icon: 'royalCrown', desc: 'Find 100 Diamonds', fish: 250, group: 'Diamonds', check: (s) => s.diamondsFound >= 100 },
+  { name: 'Living Legend', icon: 'royalCrown', desc: 'Find 100 Diamonds', fish: 250, group: 'Diamonds', check: (s) => s.diamondsFound >= DIAMOND_GOAL },
   { name: 'Golden Empire', icon: 'medal', desc: 'Earn $1 Qi in total', fish: 75, group: 'Earnings', check: (s) => s.lifetime >= 1e18 },
   { name: 'Galactic Purrfection', icon: 'planet', desc: 'Earn $1 Sp in total', fish: 100, group: 'Earnings', check: (s) => s.lifetime >= 1e24 },
   { name: 'Yarn Universe', icon: 'comet', desc: 'Earn $1 No in total', fish: 125, group: 'Earnings', check: (s) => s.lifetime >= 1e30 },
