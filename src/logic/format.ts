@@ -13,9 +13,17 @@ export function fmt(n: number) {
 export const fmtTime = (sec: number) =>
   new Date(Math.ceil(Math.max(0, sec)) * 1000).toISOString().slice(11, 19);
 
-/** Days, hours and minutes as DD-HH-MM, for spans that can run past a day. Days grow past two digits. */
-export const fmtDuration = (sec: number) =>
-  [Math.floor(sec / 86400), Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60].map((n) => String(n).padStart(2, '0')).join('-');
+/** A span of time in its two largest units, such as 6 h 27 min or 11 days 4 h. A second unit of zero is left out. */
+export function durationParts(sec: number): { value: number; unit: string }[] {
+  const minutes = Math.floor(Math.max(0, sec) / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  const parts = days ? [{ value: days, unit: days === 1 ? 'day' : 'days' }, { value: hours, unit: 'h' }]
+    : hours ? [{ value: hours, unit: 'h' }, { value: minutes % 60, unit: 'min' }] : [{ value: minutes, unit: 'min' }];
+  return parts.filter(({ value }, k) => !k || value);
+}
+
+export const fmtDuration = (sec: number) => durationParts(sec).map(({ value, unit }) => `${value} ${unit}`).join(' ');
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);

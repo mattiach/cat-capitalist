@@ -567,7 +567,7 @@ console.log('investor and rebalance checks ok');
 
 // play time: kept through ascending and saves, bad values fall back
 {
-  ok(fmtDuration(90061) === '01-01-01' && fmtDuration(59) === '00-00-00' && fmtDuration(86399) === '00-23-59' && fmtDuration(123 * 86400) === '123-00-00', 'durations as DD-HH-MM');
+  ok(fmtDuration(90061) === '1 day 1 h' && fmtDuration(59) === '0 min' && fmtDuration(3600) === '1 h' && fmtDuration(86399) === '23 h 59 min' && fmtDuration(123 * 86400) === '123 days', 'durations in their two largest units');
   const played = { ...newState(), playSeconds: 1234, startedAt: 1000, lifetime: lifetimeForAngels(10) };
   const after = load(JSON.stringify(ascend(played)));
   ok(after.playSeconds === 1234 && after.startedAt === 1000, 'play time survives ascending and saves');

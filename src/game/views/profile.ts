@@ -6,7 +6,7 @@ import { ACCESSORIES } from '../../logic/data/accessories.ts';
 import { RARITIES } from '../../logic/data/cats.ts';
 import type { IconName } from '../../logic/data/iconNames.ts';
 import { incomeRate, profitMult } from '../../logic/economy.ts';
-import { fmt, fmtCompact, fmtDuration } from '../../logic/format.ts';
+import { fmt, durationParts, fmtCompact, fmtDuration } from '../../logic/format.ts';
 import { parseSaveData, restartedState, type State } from '../../logic/state.ts';
 import { hex } from '../art/color.ts';
 import { drawCat } from '../art/drawCat.ts';
@@ -49,25 +49,32 @@ function hero(game: GameScene, top: number) {
   return () => lifetime.setText(fmt(game.s.lifetime));
 }
 
-/** Time since the game started, and how much of it was spent playing. */
+/** How long the player has played, and how long ago the game started. */
 function clock(game: GameScene, top: number) {
   const { ui } = game;
   ui.box(SIDE_X, top, SIDE_W, 172);
-  const middle = SIDE_X + SIDE_W / 2;
-  ui.txt(SIDE_X + 20, top + 14, 'Total play time', 15, MUTED);
-  const parts = ['DAYS', 'HOURS', 'MIN'].map((unit, k) => {
-    const x = middle + (k - 1) * 108;
-    if (k) ui.txt(x - 54, top + 70, '-', 34, MUTED, true).setOrigin(0.5);
-    ui.txt(x, top + 101, unit, 11, MUTED, true).setOrigin(0.5);
-    return ui.txt(x, top + 70, '', 42, '#ffffff', true).setOrigin(0.5);
-  });
-  ui.rect(middle, top + 126, SIDE_W - 40, 1, 0xffffff, 0, EDGE);
-  ui.txt(SIDE_X + 20, top + 148, 'Active play time', 14, MUTED).setOrigin(0, 0.5);
-  const active = ui.txt(SIDE_X + SIDE_W - 20, top + 148, '', 15, '#ffffff', true).setOrigin(1, 0.5);
+  ui.disc(SIDE_X + 52, top + 61, 32);
+  ui.icon(SIDE_X + 52, top + 61, 21, 'pocketWatch');
+  const left = SIDE_X + 102;
+  ui.txt(left, top + 22, 'Time played', 15, MUTED);
+  // Up to two numbers, each followed by its unit in smaller type on the same baseline.
+  const line = ui.own(game.add.container(left, top + 40));
+  const parts = ui.within(line, () => [0, 1].map(() => ({ value: ui.txt(0, 0, '', 42, '#ffffff', true), unit: ui.txt(0, 21, '', 19, MUTED, true) })));
+  ui.rect(SIDE_X + SIDE_W / 2, top + 122, SIDE_W - 40, 1, 0xffffff, 0, EDGE);
+  ui.icon(SIDE_X + 31, top + 147, 10, 'shop');
+  ui.txt(SIDE_X + 50, top + 147, 'In business for', 15, MUTED).setOrigin(0, 0.5);
+  const since = ui.txt(SIDE_X + SIDE_W - 20, top + 147, '', 16, '#ffffff', true).setOrigin(1, 0.5);
   return () => {
     const { s } = game;
-    fmtDuration(Math.max(0, Date.now() - s.startedAt) / 1000).split('-').forEach((part, k) => parts[k].setText(part));
-    active.setText(fmtDuration(s.playSeconds));
+    const played = durationParts(s.playSeconds);
+    let x = 0;
+    parts.forEach(({ value, unit }, k) => {
+      value.setText(played[k] ? String(played[k].value) : '').setX(x);
+      unit.setText(played[k]?.unit ?? '').setX(x + value.width + 5);
+      x = unit.x + unit.width + 13;
+    });
+    line.setScale(Math.min(1, (SIDE_X + SIDE_W - 20 - left) / (x - 13)));
+    since.setText(fmtDuration((Date.now() - s.startedAt) / 1000));
   };
 }
 
