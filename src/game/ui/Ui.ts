@@ -557,20 +557,25 @@ export class Ui {
     }
   }
 
-  /** Modal dialog centered on screen; `build` adds its content. */
-  openPanel(title: string, subtitle: string, h: number, build: () => void, onDismiss?: () => void) {
+  /**
+   * Modal dialog, centered on screen unless `top` says otherwise; `build` adds its content. `behind` adds cats looking
+   * over its top edge, and the title moves down to leave room for their paws.
+   */
+  openPanel(title: string, subtitle: string, h: number, build: () => void, onDismiss?: () => void,
+    { w = 760, top = VIEW_H / 2 - h / 2, behind }: { w?: number; top?: number; behind?: () => void } = {}) {
     this.removePanel();
     this.sfx.play('panelOpen');
-    const top = VIEW_H / 2 - h / 2;
+    const head = top + (behind ? 14 : 0);
     // DOM elements (the cheat code input) draw above the canvas, so they hide behind a modal by hand.
     this.setDomVisible(false);
     this.panel = this.scene.add.container(0, 0).setDepth(10);
     this.within(this.panel, () => {
       this.rect(VIEW_W / 2, VIEW_H / 2, VIEW_W + BLEED * 2, VIEW_H + BLEED * 2, C.scrim, 0, 0.72).setInteractive();
-      this.dialog(VIEW_W / 2, VIEW_H / 2, 760, h);
-      this.txt(VIEW_W / 2, top + 40, title, 30, '#ffffff', true).setOrigin(0.5);
-      this.txt(VIEW_W / 2, top + 80, subtitle, 16, MUTED).setOrigin(0.5);
-      this.button(VIEW_W / 2 + 340, top + 36, 40, 40, '', C.grey, () => onDismiss ? onDismiss() : this.closePanel(), 17, 'close');
+      behind?.();
+      this.dialog(VIEW_W / 2, top + h / 2, w, h);
+      this.txt(VIEW_W / 2, head + 40, title, 30, '#ffffff', true).setOrigin(0.5);
+      this.txt(VIEW_W / 2, behind ? head + 76 : top + 80, subtitle, 16, MUTED).setOrigin(0.5);
+      this.button(VIEW_W / 2 + w / 2 - 40, top + 36, 40, 40, '', C.grey, () => onDismiss ? onDismiss() : this.closePanel(), 17, 'close');
       build();
     });
     if (this.reduceMotion) return;

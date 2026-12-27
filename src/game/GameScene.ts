@@ -12,7 +12,7 @@ import type { State } from '../logic/state.ts';
 import { isVictory } from '../logic/victory.ts';
 import { claimNewUnlocks, sectionsWithNew, syncUnlocks } from '../logic/unlocks.ts';
 import { drawWalkingCat } from './art/drawCat.ts';
-import { C, CX, GOLD, textRes, VIEW_H, VIEW_W } from './constants.ts';
+import { C, CX, textRes, VIEW_H, VIEW_W } from './constants.ts';
 import { MusicPlayer } from './music.ts';
 import { readSave, writeSave, SAVE_KEY } from './save.ts';
 import { Sfx } from './sfx.ts';
@@ -25,6 +25,7 @@ import { createSidebar, type Sidebar } from './ui/sidebar.ts';
 import { backdrop } from './ui/skin.ts';
 import { runTour, type Tour } from './ui/tour.ts';
 import { Ui } from './ui/Ui.ts';
+import { showWelcomeBack } from './ui/welcomeBack.ts';
 import { createWindowControls } from './ui/windowControls.ts';
 import { TABS, type Tab } from './views/index.ts';
 
@@ -93,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.lastBoost = this.s.boost;
     this.buyMode = this.s.buyMode;
     this.ui = new Ui(this, this.sfx);
+    const away = (Date.now() - this.s.savedAt) / 1000;
     const offline = this.catchUp();
 
     // A trail of paw prints, stepping left and right like a cat that walked across the page.
@@ -107,10 +109,7 @@ export class GameScene extends Phaser.Scene {
     this.show('businesses');
 
     if (offline > 0 && this.s.homeTourComplete) {
-      this.ui.openPanel('Welcome back!', 'Your managers kept working while you were napping.', 300, () => {
-        this.ui.txt(VIEW_W / 2, 350, `Your cats earned ${fmt(offline)}`, 30, GOLD, true).setOrigin(0.5);
-        this.ui.button(VIEW_W / 2, 430, 220, 50, 'Purrfect!', C.green, () => this.ui.closePanel());
-      });
+      showWelcomeBack(this, offline, away);
     }
 
     // localStorage can be blocked (private mode, third-party-storage blocking in iframes).
