@@ -430,7 +430,10 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
 
   // Nose bridge, muzzle pads and whisker freckles add shape at small portrait sizes.
   g.lineStyle(line * 0.8, light, 0.45).lineBetween(0, 0.08 * r, 0, 0.22 * r);
-  g.fillStyle(breed.pattern === 'points' ? shade(dark, 0.9) : light);
+  // A masked face keeps a muzzle close to the mask. Where that is dark, the mouth is drawn light instead, or it would vanish.
+  const darkMask = breed.pattern === 'points' && luma(dark) < 0.3;
+  const lips = darkMask ? mix(dark, 0xffffff, 0.66) : 0x3a2a3a;
+  g.fillStyle(breed.pattern === 'points' ? mix(dark, 0xffffff, darkMask ? 0.13 : 0.2) : light);
   g.fillCircle(-0.14 * r, 0.36 * r, 0.18 * r).fillCircle(0.14 * r, 0.36 * r, 0.18 * r);
   g.fillStyle(dark, 0.58);
   for (const side of [-1, 1]) {
@@ -512,7 +515,7 @@ export function buildCat(scene: Phaser.Scene, x: number, y: number, r: number, c
       }
       return;
     }
-    mouth.lineStyle(line, 0x3a2a3a, 0.8);
+    mouth.lineStyle(line, lips, 0.8);
     if (m === 'smile') {
       for (const side of [-1, 1]) mouth.beginPath().arc(side * 0.07 * r, 0.33 * r, 0.07 * r, rad(0), rad(180)).strokePath(); // ω
       return;
