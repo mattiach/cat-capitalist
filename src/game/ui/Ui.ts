@@ -76,7 +76,7 @@ export class Ui {
   private toastQueue: ToastRequest[] = [];
   private toastCards: ToastCard[] = [];
   private toastsHeld = false;
-  private banner?: { request: ToastRequest; remove: () => void };
+  private banner?: { request: ToastRequest; box: Phaser.GameObjects.Container; emoji: Phaser.GameObjects.Container; remove: () => void };
 
   /** `page` is the background behind everything, which `unveil` borrows. */
   constructor(scene: Phaser.Scene, sfx: Sfx, page: Phaser.GameObjects.Image) {
@@ -444,6 +444,17 @@ export class Ui {
     if (!held) this.pumpToasts();
   }
 
+  /** Takes the notifications already on screen out of a modal's way. They come back with the time they had left. */
+  private hideToasts(hidden: boolean) {
+    const { tweens } = this.scene;
+    const { box: banner, emoji } = this.banner ?? {};
+    for (const part of [...this.toastCards.flatMap((card) => [card.box, card.emoji]), banner, emoji]) {
+      if (!part) continue;
+      part.setVisible(!hidden);
+      tweens.getTweensOf(part).forEach((tween) => (hidden ? tween.pause() : tween.resume()));
+    }
+  }
+
   private pumpToasts() {
     if (this.panel || this.toastsHeld) return;
     this.toastQueue = this.toastQueue.filter((request) => {
@@ -564,7 +575,7 @@ export class Ui {
       box.destroy();
       this.banner = undefined;
     };
-    this.banner = { request, remove };
+    this.banner = { request, box, emoji, remove };
     this.scene.tweens.add({
       targets: box, alpha: 0, delay: 4600, duration: 320,
       onComplete: () => {
@@ -606,6 +617,7 @@ export class Ui {
     { w = 760, top = VIEW_H / 2 - h / 2, behind }: { w?: number; top?: number; behind?: () => void } = {}) {
     this.removePanel();
     this.sfx.play('panelOpen');
+    this.hideToasts(true);
     const head = top + (behind ? 14 : 0);
     // DOM elements (the cheat code input) draw above the canvas, so they hide behind a modal by hand.
     this.setDomVisible(false);
@@ -641,6 +653,7 @@ export class Ui {
     if (this.panel) this.scene.tweens.killTweensOf([this.panel, ...this.panel.list]);
     this.panel?.destroy();
     this.panel = undefined;
+    this.hideToasts(false);
     this.setDomVisible(true);
     // Next frame, so a modal replacing this one holds the queue back.
     this.scene.time.delayedCall(0, () => this.pumpToasts());
