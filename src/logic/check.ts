@@ -16,7 +16,7 @@ import { CAT_SHOP_BUSINESS_COUNT, CAT_SHOP_BUSINESS_LEVEL, CAT_SHOP_EARLY_MULTIP
 import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
 import { INVESTORS } from './data/investors.ts';
 import { SUPER_MANAGERS, SUPER_MULT, SUPER_ZOOMIES_TIME } from './data/superManagers.ts';
-import { UPGRADES } from './data/upgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import { activeTrade, collectInvestment, investAll, investorProfit, investorReturn, investorsOpen, investorStatus, startInvestment } from './investors.ts';
 import { buy, buyPermanentUpgrade, buyUpgrade, cost, cycleTime, hire, hireSuper, incomeRate, managerCost, maxAffordable, permanentUpgradeLock, profitMult, revenue, superManagersOpen, tick, ZOOMIES_MULT, ZOOMIES_TIME, zoomiesDuration } from './economy.ts';
 import { fmt, fmtCompact, fmtDuration, fmtTime, superRewardText } from './format.ts';
@@ -166,6 +166,16 @@ won.permanentUpgrades = PERMANENT_UPGRADES.map(() => true);
 ok(isVictory(won) && !isVictory({ ...won, cats: won.cats.slice(0, -1) }), 'victory needs everything');
 ok(isVictory({ ...won, awards: AWARDS.map(() => false) }), 'awards are not required for victory when all collections, shops, songs and managers are complete');
 ok(!isVictory({ ...won, upgrades: won.upgrades.map((_, i) => i === 0 ? false : true) }), 'victory requires all Fur Emporium upgrades');
+ok([...RETIRED_UPGRADE_NAMES].every((name) => UPGRADES.some((u) => u.name === name)), 'every retired upgrade name matches an upgrade');
+ok(isVictory({ ...won, upgrades: UPGRADES.map((u) => !RETIRED_UPGRADE_NAMES.has(u.name)) }), 'retired upgrades are never needed to win');
+const richUnlocks = { ...newState(), money: 1e40, unlocks: {} as NonNullable<ReturnType<typeof newState>['unlocks']> };
+syncUnlocks(richUnlocks);
+ok(UPGRADES.every((u, k) => (`upgrades:${k}` in richUnlocks.unlocks) !== RETIRED_UPGRADE_NAMES.has(u.name)), 'retired upgrades never show as new');
+const richFish = { ...newState(), ascensions: 1, fish: 1e4, permanentUpgrades: PERMANENT_UPGRADES.map((u) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name)), unlocks: {} as NonNullable<ReturnType<typeof newState>['unlocks']> };
+syncUnlocks(richFish);
+ok(PERMANENT_UPGRADES.every((u, k) => (`upgrades:p${k}` in richFish.unlocks) !== RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name)), 'retired Forever upgrades never show as new');
+ok(affordableForever(richFish) === -1 && !dueHints(richFish, 0).some((hint) => hint.id === 'fish'), 'retired Forever upgrades are never suggested');
+ok(affordableForever({ ...richFish, permanentUpgrades: [] }) >= 0, 'Forever upgrades on sale are still suggested');
 ok(!isVictory({ ...won, permanentUpgrades: won.permanentUpgrades.map((_, i) => i === 0 ? false : true) }), 'victory requires all Forever upgrades');
 ok(!isVictory({ ...won, accessories: won.accessories.map((_, i) => i === 0 ? false : true) }), 'victory requires all Boutique items');
 ok(!isVictory({ ...won, musicOwned: [] }), 'victory requires all songs');
@@ -910,13 +920,13 @@ console.log('investor and rebalance checks ok');
     ['Lucky Paws', 1, (strays) => ({ strays })], ['Stray Whisperer', 10, (strays) => ({ strays })], ['Stray Saint', 100, (strays) => ({ strays })],
     ['Mystery Box', 1, (catShopPurchases) => ({ catShopPurchases })],
     ['Nine Lives', 1, (ascensions) => ({ ascensions })], ['Born Again', 3, (ascensions) => ({ ascensions })], ['Five Lives', 5, (ascensions) => ({ ascensions })], ['Old Soul', 10, (ascensions) => ({ ascensions })],
-    ['Heavenly Choir', 100, (angels) => ({ angels })], ['Angel Half-Choir', 500, (angels) => ({ angels })], ['Angel Army', MAX_ANGELS, (angels) => ({ angels })],
+    ['Heavenly Choir', 100, (angels) => ({ angels })], ['Angel Half-Choir', 500, (angels) => ({ angels })], ['Angel Army', 900, (angels) => ({ angels })],
     ['Forever Fan', 10, (n) => ({ permanentUpgrades: flags(n) })],
     ['First Sparkle', 1, (diamondsFound) => ({ diamondsFound })], ['Shiny Handful', 5, (diamondsFound) => ({ diamondsFound })], ['Gem Collector', 10, (diamondsFound) => ({ diamondsFound })], ['Diamond Hoard', 50, (diamondsFound) => ({ diamondsFound })], ['Living Legend', 100, (diamondsFound) => ({ diamondsFound })],
   ];
   for (const [name, target, state] of targets) {
     const award = AWARDS.find((item) => item.name === name)!;
-    const short = target >= 1e3 && name !== 'Angel Army' ? target * 0.999 : target - 1;
+    const short = target >= 1e3 ? target * 0.999 : target - 1;
     ok(!award.check({ ...newState(), ...state(short) }) && award.check({ ...newState(), ...state(target) }), `${name} unlocks exactly at ${target}`);
   }
   console.log('reward checks ok');

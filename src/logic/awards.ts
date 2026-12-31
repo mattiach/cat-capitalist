@@ -7,7 +7,6 @@ import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/perm
 import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import type { IconName } from './data/iconNames.ts';
 import { MUSIC_TRACKS, ownsTrack } from './music.ts';
-import { MAX_ANGELS } from './prestige.ts';
 import type { State } from './state.ts';
 
 const count = (flags: boolean[]) => flags.filter(Boolean).length;
@@ -56,7 +55,7 @@ export const AWARDS: Award[] = [
   { name: 'Born Again', icon: 'dove', desc: 'Ascend 3 times', fish: 25, group: 'Prestige', check: (s) => s.ascensions >= 3 },
   { name: 'Old Soul', icon: 'flame', desc: 'Ascend 10 times', fish: 75, group: 'Prestige', check: (s) => s.ascensions >= 10 },
   { name: 'Heavenly Choir', icon: 'note', desc: 'Own 100 Angel Cats', fish: 25, group: 'Prestige', check: (s) => s.angels >= 100 },
-  { name: 'Angel Army', icon: 'shield', desc: 'Own all 1,000 Angel Cats', fish: 75, group: 'Prestige', check: (s) => s.angels >= MAX_ANGELS },
+  { name: 'Angel Army', icon: 'shield', desc: 'Own 900 Angel Cats', fish: 75, group: 'Prestige', check: (s) => s.angels >= 900 },
   { name: 'Permanent Resident', icon: 'temple', desc: 'Own every permanent upgrade', fish: 75, group: 'Prestige', check: (s) => PERMANENT_UPGRADES.every((u, k) => RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) || s.permanentUpgrades[k]) },
   // Early game
   { name: 'Pocket Change', icon: 'coin', desc: 'Earn $100 K in total', fish: 5, group: 'Earnings', check: (s) => s.lifetime >= 1e5 },

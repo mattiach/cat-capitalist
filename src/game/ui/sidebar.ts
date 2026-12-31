@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ACCESSORIES } from '../../logic/data/accessories.ts';
 import { RARITIES } from '../../logic/data/cats.ts';
-import { UPGRADES } from '../../logic/data/upgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from '../../logic/data/upgrades.ts';
 import { canAffordAccessory, catListing, catName, catRarity, findableCatCombos } from '../../logic/collection.ts';
 import { angelsToClaim } from '../../logic/prestige.ts';
 import { canVisitCatShop, catShopPrice } from '../../logic/catShop.ts';
@@ -105,7 +105,7 @@ export function createSidebar(game: GameScene): Sidebar {
       managers: s.biz.some((b, i) => !b.manager && b.owned > 0 && s.money >= managerCost(s, i)),
       superManagers: affordableSuper(s) >= 0,
       investors: anyInvestmentReady(s, Date.now()),
-      upgrades: UPGRADES.some((u, k) => !s.upgrades[k] && s.money >= u.cost) || affordableForever(s) >= 0,
+      upgrades: UPGRADES.some((u, k) => !RETIRED_UPGRADE_NAMES.has(u.name) && !s.upgrades[k] && s.money >= u.cost) || affordableForever(s) >= 0,
       cattery: [...DIAMOND_CATS, ...FISH_CATS].some((c) => s[catListing(c.breed, c.coat)!.currency] >= c.price && !s.cats.some((owned) => owned.breed === c.breed && owned.coat === c.coat)),
       catShop: canVisitCatShop(s) && s.money >= catShopPrice(s) && findableCatCombos(s).length > 0,
       boutique: ACCESSORIES.some((_, k) => !s.accessories[k] && canAffordAccessory(s, k)),

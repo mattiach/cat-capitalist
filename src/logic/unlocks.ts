@@ -3,8 +3,8 @@ import { canVisitCatShop } from './catShop.ts';
 import { canAffordAccessory } from './collection.ts';
 import { ACCESSORIES } from './data/accessories.ts';
 import { BUSINESSES } from './data/businesses.ts';
-import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
-import { UPGRADES } from './data/upgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import { SUPER_MANAGERS } from './data/superManagers.ts';
 import { cost, hasManager, managerCost, permanentUpgradeLock, superManagersOpen } from './economy.ts';
 import { investorsOpen } from './investors.ts';
@@ -25,7 +25,7 @@ const SOURCES: Record<string, (s: State) => string[]> = {
   superManagers: (s) => [...tab(superManagersOpen(s)), ...indexes(SUPER_MANAGERS, (m, i) => s.superManagers[i] || (superManagersOpen(s) && s.biz[i].owned && s.money >= m.cost))],
   investors: (s) => tab(investorsOpen(s)),
   // The Fur Emporium holds both lists: run upgrades by index, permanent ones as `p<index>`.
-  upgrades: (s) => [...indexes(UPGRADES, (u, k) => s.upgrades[k] || s.money >= u.cost), ...indexes(PERMANENT_UPGRADES, (_, k) => s.permanentUpgrades[k] || (canVisitHeaven(s) && !permanentUpgradeLock(s, k))).map((k) => `p${k}`)],
+  upgrades: (s) => [...indexes(UPGRADES, (u, k) => !RETIRED_UPGRADE_NAMES.has(u.name) && (s.upgrades[k] || s.money >= u.cost)), ...indexes(PERMANENT_UPGRADES, (u, k) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) && (s.permanentUpgrades[k] || (canVisitHeaven(s) && !permanentUpgradeLock(s, k)))).map((k) => `p${k}`)],
   cattery: (s) => s.cats.map((cat) => `${cat.breed}:${cat.coat}`),
   catShop: (s) => tab(canVisitCatShop(s)),
   boutique: (s) => [...tab(hasManager(s)), ...indexes(ACCESSORIES, (_, k) => s.accessories[k] || canAffordAccessory(s, k))],

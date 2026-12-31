@@ -26,4 +26,4 @@ export const UPGRADES = [
 ];
 
 /** Retired from the shop; keep its save index and effect for existing games. */
-export const RETIRED_UPGRADE_NAMES = new Set(['The Infinite Nap']);
+export const RETIRED_UPGRADE_NAMES = new Set(['Cosmic Cat Space Program', 'Purring Universe', 'The Infinite Nap']);

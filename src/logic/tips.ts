@@ -1,6 +1,6 @@
 import { BUSINESSES } from './data/businesses.ts';
 import type { IconName } from './data/iconNames.ts';
-import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
 import { SUPER_MANAGERS, SUPER_MULT } from './data/superManagers.ts';
 import { managerCost, permanentUpgradeLock, superManagersOpen } from './economy.ts';
 import { fmtCompact } from './format.ts';
@@ -52,7 +52,7 @@ export const affordableSuper = (s: State) => superManagersOpen(s)
 
 /** First Forever upgrade the Golden Fish cover right now, or -1. */
 export const affordableForever = (s: State) => canVisitHeaven(s)
-  ? PERMANENT_UPGRADES.findIndex((u, k) => !s.permanentUpgrades[k] && s.fish >= u.cost && !permanentUpgradeLock(s, k)) : -1;
+  ? PERMANENT_UPGRADES.findIndex((u, k) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) && !s.permanentUpgrades[k] && s.fish >= u.cost && !permanentUpgradeLock(s, k)) : -1;
 
 /** Ascending is worth a nudge once it would at least double profits. */
 const ASCEND_TIP_GAIN = 2;

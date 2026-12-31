@@ -465,7 +465,7 @@ cost of n units   = baseCost × coef^owned × (coef^n − 1) / (coef − 1)
 - **10 businesses**, from Yarn Ball Stand ($4) to Cat Space Program ($60 B). Cycle times follow the classic idle tycoon curve; costs and revenue are tuned for the pacing below.
 - **Milestones** at 25, 50, 100, 200 … 1000 owned double a business's speed. Reaching a milestone for the first time *ever* pays 5 Golden Fish.
 - **Managers** ($800 to $300 B) automate one business each and keep it producing offline. The first one is free if the Yarn Ball Stand reaches level 25 without it, and `logic/tips.ts` holds the early-game hints. Later hints (ascend once it doubles profits, investments ready, an affordable Super Manager or Forever upgrade) come as small `hint` toasts, at most one every 5 minutes, the same one at most every 20, never about the open tab.
-- **Upgrades**: five tiers per business (Organic, Gourmet, Royal at `baseCost × 10^3.8 / 10^6.5 / 10^9.5`, with the Yarn Ball Stand priced as if its base were $60, then Imperial and Cosmic at `× 10¹⁵ / 10²¹`) plus seven global ones ($300 B up to 1e37). Each triples profits. They reset on ascend.
+- **Upgrades**: five tiers per business (Organic, Gourmet, Royal at `baseCost × 10^3.8 / 10^6.5 / 10^9.5`, with the Yarn Ball Stand priced as if its base were $60, then Imperial and Cosmic at `× 10¹⁵ / 10²¹`) plus five global ones ($300 B up to 1e30). Each triples profits. Cosmic Cat Space Program, Purring Universe and The Infinite Nap are retired: saves that own them keep the effect, but they are not sold or needed to win. They reset on ascend.
 
 ### Super managers
 
@@ -487,8 +487,8 @@ The sidebar row appears once a super manager is hired (`investorsOpen`). `logic/
 | Mid | Ascending possible around 3 h, $1 T around 4 h, first ascension around 5.5 h |
 | Mid-late | All ten businesses around 8 h, three ascensions around 10 h, $1 Qa around 12 h |
 | Late | The first six permanent upgrades around 8 h, five ascensions around 13 h, $1 Qi around 16 h, ten ascensions around 16.5 h |
-| Prestige | Every permanent upgrade around 25 h |
-| End | 1000 Angel Cats around 32 h and the victory screen around 43 h for the bot, so roughly 65-85 h for a player |
+| Prestige | 500 Angel Cats around 20 h, every permanent upgrade around 21 h |
+| End | The victory screen around 48 h for the bot, so roughly 70-95 h for a player. The Angel Army award (900 Angel Cats) lands around the same time; the full 1,000 are optional and take the bot around 155 h |
 
 Run the report after changing any price or revenue in `logic/data/`.
 

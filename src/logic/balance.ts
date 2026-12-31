@@ -10,8 +10,8 @@ import { DIAMOND_CATS } from './data/diamonds.ts';
 import { INVESTORS } from './data/investors.ts';
 import { collectInvestment, investorProfit, investorsOpen, investorStatus, startInvestment } from './investors.ts';
 import { SUPER_MANAGERS, SUPER_MULT } from './data/superManagers.ts';
-import { PERMANENT_UPGRADES } from './data/permanentUpgrades.ts';
-import { UPGRADES } from './data/upgrades.ts';
+import { PERMANENT_UPGRADES, RETIRED_PERMANENT_UPGRADE_NAMES } from './data/permanentUpgrades.ts';
+import { RETIRED_UPGRADE_NAMES, UPGRADES } from './data/upgrades.ts';
 import { buy, buyPermanentUpgrade, buyUpgrade, cost, cycleTime, hire, hireSuper, managerCost, nextMilestone, permanentProfit, permanentUpgradeLock, superManagersOpen, tick, upgradeMult, YARN_BONUS } from './economy.ts';
 import { fmt } from './format.ts';
 import { angelMult, angelsToClaim, ascend, canAscend, MAX_ANGELS } from './prestige.ts';
@@ -82,7 +82,7 @@ function options(s: State, current: number): Option[] {
     if (!s.superManagers[i] && s.biz[i].owned) list.push({ cost: m.cost, gain: Math.max(bizRate(s, i) * mult * (SUPER_MULT - 1), current * 0.05), apply: () => hireSuper(s, i) });
   });
   UPGRADES.forEach((u, k) => {
-    if (s.upgrades[k]) return;
+    if (s.upgrades[k] || RETIRED_UPGRADE_NAMES.has(u.name)) return;
     const gain = u.target === -1 ? current * 2 : (s.biz[u.target].manager ? bizRate(s, u.target) * mult * 2 : 0);
     if (gain > 0) list.push({ cost: u.cost, gain, apply: () => buyUpgrade(s, k) });
   });
@@ -112,8 +112,8 @@ function spend(s: State, current: number) {
 }
 
 function spendRare(s: State) {
-  for (const k of PERMANENT_UPGRADES.keys()) if (!s.permanentUpgrades[k] && !permanentUpgradeLock(s, k)) buyPermanentUpgrade(s, k);
-  const goal = PERMANENT_UPGRADES.findIndex((_, k) => !s.permanentUpgrades[k] && !permanentUpgradeLock(s, k));
+  for (const [k, u] of PERMANENT_UPGRADES.entries()) if (!RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) && !s.permanentUpgrades[k] && !permanentUpgradeLock(s, k)) buyPermanentUpgrade(s, k);
+  const goal = PERMANENT_UPGRADES.findIndex((u, k) => !RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) && !s.permanentUpgrades[k] && !permanentUpgradeLock(s, k));
   if (goal < 0) for (const c of [...FISH_CATS].sort((a, b) => a.price - b.price)) if (s.fish >= c.price) buyListedCat(s, c.breed, c.coat, rand);
   while (canVisitCatShop(s) && s.money * LUXURY_SHARE >= catShopPrice(s) && findableCatCombos(s).length) buyMysteryCat(s, rand);
   for (const track of MUSIC_TRACKS) if (!ownsTrack(s, track) && s.money * LUXURY_SHARE >= trackCost(s, track)) buyTrack(s, track.fileName);
@@ -176,11 +176,11 @@ function play() {
     log('first 6 permanent upgrades', PERMANENT_UPGRADES.slice(0, 6).every((_, k) => s.permanentUpgrades[k]), t);
     log('Golden Whiskers', s.permanentUpgrades[6], t);
     log('Turbo Tail', s.permanentUpgrades[7], t);
-    log('all permanent upgrades', PERMANENT_UPGRADES.every((_, k) => s.permanentUpgrades[k]), t);
+    log('all permanent upgrades', PERMANENT_UPGRADES.every((u, k) => RETIRED_PERMANENT_UPGRADE_NAMES.has(u.name) || s.permanentUpgrades[k]), t);
     log('all accessories', ownsEveryAccessory(s.accessories), t);
     log('half the awards', s.awards.filter(Boolean).length >= AWARDS.length / 2, t);
     log('all awards', AWARDS.every((_, k) => s.awards[k]), t);
-    log('1000 angels', s.angels >= 1000, t);
+    log('500 angels', s.angels >= 500, t);
     log('victory', isVictory(s), t);
     if (times.has('victory')) break;
   }
@@ -224,7 +224,8 @@ const TARGETS: [phase: string, goal: string, from: number, to: number][] = [
   ['Prestige', '64 cats', 30 * HOUR, 75 * HOUR],
   ['Prestige', '50 diamonds found', 20 * HOUR, 80 * HOUR],
   ['Prestige', '100 diamonds found', 20 * HOUR, Infinity],
-  ['End', '1000 angels', 30 * HOUR, 75 * HOUR],
+  // All 1,000 are optional and come long after victory, where the report stops.
+  ['Prestige', '500 angels', 14 * HOUR, 45 * HOUR],
   // The whole game: a real player at 1.5-2x the bot lands around 80-120 h.
   ['End', 'victory', 40 * HOUR, 75 * HOUR],
 ];
